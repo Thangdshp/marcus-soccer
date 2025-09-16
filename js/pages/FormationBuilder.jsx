@@ -561,7 +561,15 @@ export default function FormationBuilder() {
           >
             Thêm cầu thủ
           </button>
-          <button onClick={() => resetBoard(board.id)}>Reset</button>
+          <button 
+            onClick={() => resetBoard(board.id)}
+            style={{ 
+              backgroundColor: '#0B234F',
+              color: 'white'
+            }}
+          >
+            Reset
+          </button>
           <button 
             onClick={() => setHideControls(!hideControls)}
             style={{ 
