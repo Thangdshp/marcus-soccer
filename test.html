@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Avada Soccer - Test</title>
+  <!-- React CDN -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <!-- Babel Standalone for JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #001838;
+      color: white;
+      font-family: Arial, sans-serif;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      text-align: center;
+    }
+    button {
+      margin: 10px;
+      padding: 15px 30px;
+      font-size: 16px;
+      background: linear-gradient(135deg, #001838, #0a2b5c);
+      color: white;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    button:hover {
+      background: linear-gradient(135deg, #0a2b5c, #1e4d8f);
+      border-color: #1890ff;
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState } = React;
+
+    function App() {
+      const [page, setPage] = useState("home");
+
+      return (
+        <div className="container">
+          <h1>🏆 AVADA SOCCER</h1>
+          <div style={{marginBottom: '30px'}}>
+            <button onClick={() => setPage("attendance")}>Điểm danh</button>
+            <button onClick={() => setPage("teams")}>Chia đội</button>
+            <button onClick={() => setPage("players")}>Danh sách cầu thủ</button>
+            <button onClick={() => setPage("stats")}>Chỉ số cầu thủ</button>
+            <button onClick={() => setPage("ranking")}>Bảng xếp hạng</button>
+          </div>
+
+          {page === "home" && (
+            <div>
+              <h2>Chào mừng đến với Avada Soccer!</h2>
+              <p>Ứng dụng quản lý câu lạc bộ bóng đá</p>
+            </div>
+          )}
+
+          {page === "attendance" && (
+            <div>
+              <h2>📋 Điểm danh cầu thủ</h2>
+              <p>Tính năng điểm danh đang được phát triển...</p>
+            </div>
+          )}
+
+          {page === "teams" && (
+            <div>
+              <h2>⚽ Chia đội</h2>
+              <p>Tính năng chia đội đang được phát triển...</p>
+            </div>
+          )}
+
+          {page === "players" && (
+            <div>
+              <h2>👥 Danh sách cầu thủ</h2>
+              <p>Tính năng quản lý cầu thủ đang được phát triển...</p>
+            </div>
+          )}
+
+          {page === "stats" && (
+            <div>
+              <h2>📊 Chỉ số cầu thủ</h2>
+              <p>Tính năng thống kê đang được phát triển...</p>
+            </div>
+          )}
+
+          {page === "ranking" && (
+            <div>
+              <h2>🏅 Bảng xếp hạng</h2>
+              <p>Tính năng xếp hạng đang được phát triển...</p>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Render the app
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>

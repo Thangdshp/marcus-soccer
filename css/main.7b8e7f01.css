@@ -1,0 +1,666 @@
+body {
+    background-color: #f8f9fa;
+    background-image: url(https://www.betus.com.pa/wp-content/uploads/2022/07/og-default.webp);
+    background-size: contain;
+    font-family: Arial,sans-serif;
+    margin: 0;
+    padding: 0
+}
+
+.container {
+    color: #fff;
+    margin: auto;
+    max-width: 900px;
+    padding: 20px
+}
+
+.nav-buttons {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px
+}
+
+.player-grid {
+    grid-gap: 10px;
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(5,1fr)
+}
+
+.player-card {
+    width: 200px
+}
+
+.team-container {
+    gap: 20px;
+    justify-content: center
+}
+
+.team {
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px #0000001a;
+    padding: 10px;
+    width: 40%
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0
+}
+
+.container {
+    margin: 20px auto;
+    max-width: 1200px;
+    width: 100%
+}
+
+.card {
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 4px 10px #0000001a;
+    margin-bottom: 20px;
+    padding: 20px
+}
+
+h2 {
+    color: #333;
+    font-size: 24px;
+    margin-bottom: 15px;
+    text-align: center
+}
+
+.player-table {
+    border-collapse: collapse;
+    width: 100%
+}
+
+.player-table td,.player-table th {
+    border: 1px solid #000;
+    color: #000;
+    padding: 12px;
+    text-align: left
+}
+
+.player-table th {
+    background: #f4f4f4;
+    border: 1px solid #000;
+    font-weight: 700;
+    padding: 12px;
+    text-align: left
+}
+
+.text-center {
+    text-align: center
+}
+
+.delete-btn,.edit-btn {
+    padding: 8px 16px
+}
+
+.form-group {
+    display: flex;
+    gap: 10px;
+    justify-content: center
+}
+
+.form-group input {
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 16px;
+    padding: 10px;
+    width: 30%
+}
+
+.add-btn {
+    background: #10b981;
+    border: none;
+    border-radius: 4px;
+    color: #fff;
+    cursor: pointer;
+    padding: 10px 20px
+}
+
+.attendance-container {
+    color: #fff;
+    margin: auto;
+    max-width: 1200px;
+    padding: 20px;
+    text-align: center
+}
+
+.attendance-container h1 {
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 20px
+}
+
+.players-grid {
+    grid-gap: 15px;
+    display: grid;
+    gap: 15px;
+    grid-template-columns: repeat(auto-fill,minmax(250px,1fr));
+    justify-content: center
+}
+
+.player-card {
+    background-color: #f8f9fa;
+    border-radius: 8px;
+    transition: .3s
+}
+
+.player-card.present {
+    background-color: #d4edda;
+    border: 1px solid #28a745
+}
+
+.attendance-button {
+    margin-top: 100px
+}
+
+.attendance-button.present {
+    background-color: #28a745
+}
+
+.attendance-button.not-present {
+    background-color: #6c757d
+}
+
+.attendance-button:hover {
+    opacity: .8
+}
+
+.team-container {
+    margin: auto;
+    max-width: 1400px;
+    width: 100%
+}
+
+.team-header {
+    align-items: center;
+    gap: 40px;
+    margin-top: 20px
+}
+
+.team-column {
+    background: #f8f9fa;
+    border-radius: 10px;
+    box-shadow: 0 4px 6px #0003;
+    justify-content: center;
+    max-width: 400px;
+    min-height: 450px
+}
+
+.team-logo {
+    margin: 0 auto 15px;
+    width: 150px
+}
+
+.team-title {
+    margin-bottom: 15px
+}
+
+.team-list {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    font-size: 18px;
+    font-weight: 700;
+    justify-content: center;
+    list-style: none;
+    padding: 0
+}
+
+.team-list li {
+    background-color: #fff;
+    border-radius: 5px;
+    box-shadow: 0 1px 3px #0000001a;
+    color: #000;
+    margin: 5px 0;
+    padding: 8px
+}
+
+.vs-text {
+    font-size: 32px;
+    margin: 0 20px
+}
+
+.team-button {
+    margin: 30px auto 0
+}
+
+.tier-title {
+    color: #fff;
+    font-size: 24px;
+    font-weight: 700;
+    margin: 20px 0;
+    text-align: center
+}
+
+.player-card {
+    box-shadow: 0 4px 10px #0003;
+    height: 150px;
+    margin: 10px
+}
+
+.player-card:hover {
+    box-shadow: 0 6px 15px #0000004d
+}
+
+.present {
+    border: 3px solid #fff
+}
+
+button {
+    background-color: #0009;
+    border: none;
+    border-radius: 5px;
+    color: #fff;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 700;
+    margin-top: 10px;
+    padding: 8px 12px;
+    transition: background .3s
+}
+
+button:hover {
+    background-color: #000c
+}
+
+@keyframes glowing {
+    0% {
+        box-shadow: 0 0 5px #ffffff4d
+    }
+
+    50% {
+        box-shadow: 0 0 20px #fffc
+    }
+
+    to {
+        box-shadow: 0 0 5px #ffffff4d
+    }
+}
+
+@keyframes moving-light {
+    0% {
+        background-position: 0 50%
+    }
+
+    50% {
+        background-position: 100% 50%
+    }
+
+    to {
+        background-position: 0 50%
+    }
+}
+
+.tier-1,.tier-2,.tier-3,.tier-4,.tier-A,.tier-S {
+    animation: moving-light 4s infinite alternate;
+    background-size: 200% 200%
+}
+
+.tier-S {
+    background: linear-gradient(45deg,#4facfe,#00f2fe)
+}
+
+.tier-A {
+    background: linear-gradient(45deg,#ff758c,#ff7eb3)
+}
+
+.tier-1 {
+    background: linear-gradient(45deg,#ff416c,#ff4b2b)
+}
+
+.tier-2 {
+    background: linear-gradient(45deg,#1e90ff,#00bfff)
+}
+
+.tier-3 {
+    background: linear-gradient(45deg,#32cd32,#228b22)
+}
+
+.tier-4 {
+    background: linear-gradient(45deg,#fc0,#f90)
+}
+
+.player-card {
+    animation: glowing 3s infinite alternate
+}
+
+.attendance-button {
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: 700;
+    margin-top: 10px;
+    padding: 8px 12px;
+    transition: .2s
+}
+
+.attendance-button.present {
+    background: linear-gradient(45deg,#0f9d58,#34a853)!important;
+    border: 2px solid #fff;
+    color: #fff;
+    font-weight: 700
+}
+
+.attendance-button.not-present {
+    background: linear-gradient(45deg,#6c757d,#495057);
+    color: #fff
+}
+
+.attendance-button:hover {
+    opacity: .85
+}
+
+.tier-icon {
+    height: 50px;
+    left: 10px;
+    position: absolute;
+    top: 10px;
+    width: 50px
+}
+
+.team-container {
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+    text-align: center
+}
+
+.team-header {
+    display: flex;
+    gap: 60px;
+    justify-content: center;
+    width: 100%
+}
+
+.team-column {
+    align-items: center;
+    background: #fff;
+    border-radius: 15px;
+    box-shadow: 0 4px 6px #0000004d;
+    display: flex;
+    flex: 1 1;
+    flex-direction: column;
+    max-width: 500px;
+    min-height: 500px;
+    padding: 20px;
+    text-align: center
+}
+
+.team-logo {
+    height: auto;
+    margin-bottom: 15px;
+    width: 100px
+}
+
+.team-title {
+    color: #007bff;
+    font-size: 26px;
+    font-weight: 700
+}
+
+.team-formation {
+    grid-gap: 10px;
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(3,1fr);
+    justify-content: center;
+    padding: 10px;
+    width: 90%
+}
+
+.team-formation .player-card {
+    align-items: center;
+    border-radius: 10px;
+    box-shadow: 0 4px 10px #0003;
+    color: #fff;
+    display: flex;
+    font-weight: 700;
+    height: 80px;
+    justify-content: center;
+    margin: 5px 0;
+    padding: 10px;
+    text-align: center;
+    transition: transform .3s ease-in-out;
+    width: 120px
+}
+
+.team-formation .player-card:hover {
+    transform: scale(1.05)
+}
+
+.player-info {
+    align-items: center;
+    display: flex;
+    gap: 8px
+}
+
+.tier-icon-inline {
+    height: 24px;
+    width: 24px
+}
+
+.vs-text {
+    align-self: center;
+    color: red;
+    font-size: 36px;
+    font-weight: 700
+}
+
+.team-button {
+    background-color: #007bff;
+    border: none;
+    border-radius: 5px;
+    color: #fff;
+    cursor: pointer;
+    display: block;
+    font-size: 20px;
+    font-weight: 700;
+    margin: 30px auto;
+    padding: 12px 25px
+}
+
+.team-button:hover {
+    background-color: #0056b3
+}
+
+.sort-btn {
+    background: #343a40;
+    border-radius: 5px;
+    color: #fff;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 8px 12px;
+    transition: .3s
+}
+
+.sort-btn:hover {
+    background: #495057
+}
+
+.player-grid {
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-top: 20px
+}
+
+.player-card,.player-grid {
+    display: flex;
+    justify-content: center
+}
+
+.player-card {
+    align-items: center;
+    border-radius: 12px;
+    box-shadow: 0 2px 5px #0000001a;
+    flex-direction: column;
+    font-weight: 700;
+    height: 120px;
+    overflow: hidden;
+    padding: 15px;
+    position: relative;
+    text-align: center;
+    transition: all .3s ease-in-out;
+    width: 220px
+}
+
+.tier-icon {
+    height: 40px;
+    width: 40px
+}
+
+.action-buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 8px
+}
+
+.edit-btn {
+    background: #facc15;
+    color: #000
+}
+
+.delete-btn,.edit-btn {
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 12px
+}
+
+.delete-btn {
+    background: #ef4444;
+    color: #fff
+}
+
+.edit-btn:hover {
+    background: #eab308
+}
+
+.delete-btn:hover {
+    background: #dc2626
+}
+
+.player-form {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 20px
+}
+
+.player-form input,.player-form select {
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 14px;
+    padding: 10px
+}
+
+.save-btn {
+    background: #10b981;
+    border: none;
+    border-radius: 4px;
+    color: #fff;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 700;
+    margin-top: 0;
+    padding: 10px 15px
+}
+
+.save-btn:hover {
+    background: #059669
+}
+
+.player-card:hover {
+    box-shadow: 0 6px 15px #ffffff80;
+    transform: scale(1.05)
+}
+
+.add-player-form,.password-popup {
+    align-items: normal;
+    border-radius: 8px;
+    box-shadow: 0 4px 8px #0003;
+    cursor: pointer;
+    display: flex;
+    font-size: 16px;
+    font-weight: 700;
+    gap: 8px;
+    padding: 12px 18px;
+    transition: all .3s ease-in-out
+}
+
+.confirm-btn {
+    background: #059669;
+    margin-top: 0
+}
+
+.lock-btn {
+    margin-left: 5px
+}
+
+.lock-btn:hover {
+    background: #dc0909
+}
+
+.confirm-btn:hover {
+    background: #08b880
+}
+
+.add-player-btn {
+    background: #059669;
+    margin-top: 0
+}
+
+.add-player-btn:hover {
+    background: linear-gradient(135deg,#08bb82,#08bb82);
+    transform: scale(1.05)
+}
+
+.add-player-btn i {
+    font-size: 18px
+}
+
+.music-btn {
+    align-items: center;
+    background: #000000b3;
+    border: none;
+    border-radius: 50%;
+    bottom: 20px;
+    color: #fff;
+    cursor: pointer;
+    display: flex;
+    height: 50px;
+    justify-content: center;
+    left: 20px;
+    position: fixed;
+    width: 50px;
+    z-index: 9999
+}
+
+.music-btn:hover {
+    background: #000000e6
+}
+
+.update-btn {
+    background: #2196f3;
+    border: none;
+    border-radius: 4px;
+    color: #fff;
+    cursor: pointer;
+    margin: 0 8px;
+    padding: 8px 16px
+}
+
+.update-btn:hover {
+    background: #1976d2
+}
+
+/*# sourceMappingURL=main.7b8e7f01.css.map*/

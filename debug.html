@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Avada Soccer - Debug</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #001838;
+      color: white;
+      font-family: Arial, sans-serif;
+    }
+    .debug-info {
+      padding: 20px;
+      border: 2px solid #1890ff;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    .error {
+      color: #ff4d4f;
+      background: rgba(255, 77, 79, 0.1);
+      padding: 10px;
+      border-radius: 4px;
+      margin: 10px 0;
+    }
+    .success {
+      color: #52c41a;
+      background: rgba(82, 196, 26, 0.1);
+      padding: 10px;
+      border-radius: 4px;
+      margin: 10px 0;
+    }
+    button {
+      padding: 10px 20px;
+      background: #1890ff;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      margin: 5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="debug-info">
+    <h1>🔧 Avada Soccer - Debug Page</h1>
+    <p>Đang kiểm tra các thành phần...</p>
+    
+    <div id="test-results"></div>
+    
+    <button onclick="testBundle()">Test Bundle.js</button>
+    <button onclick="testReact()">Test React</button>
+    <button onclick="testFirebase()">Test Firebase</button>
+  </div>
+
+  <div id="root">
+    <div style="padding: 20px; border: 1px dashed #666;">
+      <p>Div #root - Nơi React sẽ render</p>
+    </div>
+  </div>
+
+  <script>
+    let results = document.getElementById('test-results');
+    
+    function addResult(test, success, message) {
+      const div = document.createElement('div');
+      div.className = success ? 'success' : 'error';
+      div.innerHTML = `<strong>${test}:</strong> ${message}`;
+      results.appendChild(div);
+    }
+    
+    function testBundle() {
+      addResult('Bundle Test', true, 'Đang kiểm tra...');
+      
+      fetch('/dist/bundle.js')
+        .then(response => {
+          if (response.ok) {
+            addResult('Bundle.js', true, `✅ File exists (${response.headers.get('content-length')} bytes)`);
+            return response.text();
+          } else {
+            addResult('Bundle.js', false, `❌ HTTP ${response.status}`);
+          }
+        })
+        .then(content => {
+          if (content && content.includes('React')) {
+            addResult('React in Bundle', true, '✅ React found in bundle');
+          } else {
+            addResult('React in Bundle', false, '❌ React not found');
+          }
+        })
+        .catch(err => {
+          addResult('Bundle.js', false, `❌ Error: ${err.message}`);
+        });
+    }
+    
+    function testReact() {
+      try {
+        if (typeof React !== 'undefined') {
+          addResult('React Global', true, '✅ React is available globally');
+        } else {
+          addResult('React Global', false, '❌ React not found globally');
+        }
+      } catch (e) {
+        addResult('React Global', false, `❌ Error: ${e.message}`);
+      }
+    }
+    
+    function testFirebase() {
+      try {
+        if (typeof firebase !== 'undefined') {
+          addResult('Firebase', true, '✅ Firebase available');
+        } else {
+          addResult('Firebase', false, '❌ Firebase not found');
+        }
+      } catch (e) {
+        addResult('Firebase', false, `❌ Error: ${e.message}`);
+      }
+    }
+    
+    // Auto run tests
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        testBundle();
+        testReact();
+        testFirebase();
+      }, 1000);
+    });
+    
+    // Global error handler
+    window.addEventListener('error', (e) => {
+      addResult('JavaScript Error', false, `❌ ${e.message} at ${e.filename}:${e.lineno}`);
+    });
+    
+    console.log('🔧 Debug page loaded');
+  </script>
+  
+  <!-- Try to load the bundle -->
+  <script>
+    console.log('🔧 About to load bundle.js...');
+  </script>
+  <script src="/dist/bundle.js" onerror="addResult('Bundle Load', false, '❌ Failed to load bundle.js')"></script>
+  <script>
+    console.log('🔧 Bundle.js loaded (if no errors above)');
+  </script>
+</body>
+</html>
