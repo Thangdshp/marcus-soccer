@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import styled from 'styled-components';
 import { Button, Card, message } from 'antd';
-import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd';
+// Removed react-beautiful-dnd - using native HTML5 drag & drop
 import { db, ref, onValue, set } from "../firebase";
 import "../styles.css";
 
@@ -71,22 +71,24 @@ const StyledButton = styled(Button)`
 
 const TeamsGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 20px;
-  margin-top: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 24px;
+  margin-top: 24px;
+  align-items: start;
 
   @media (max-width: 1024px) {
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 20px;
   }
 
   @media (max-width: 768px) {
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 15px;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 18px;
   }
 
   @media (max-width: 480px) {
     grid-template-columns: 1fr;
-    gap: 10px;
+    gap: 16px;
   }
 `;
 
@@ -123,13 +125,15 @@ const PlayerList = styled.ul`
   color: #fff;
 
   li {
-    padding: 8px 12px;
-    margin-bottom: 8px;
+    padding: 10px 14px;
+    margin: 6px 0;
     background: rgba(255, 255, 255, 0.05);
-    border-radius: 6px;
+    border-radius: 8px;
     display: flex;
     align-items: center;
-    transition: all 0.3s ease;
+    justify-content: space-between;
+    min-height: 44px;
+    transition: all 0.2s ease;
 
     &:hover {
       background: rgba(255, 255, 255, 0.1);
@@ -210,9 +214,20 @@ export default function Team() {
     onValue(teamsRef, (snapshot) => {
       const data = snapshot.val();
       if (data) {
-        setTeams(data.teams || []);
+        const teams = data.teams || [];
+        setTeams(teams);
         setReservePlayers(data.reservePlayers || []);
         setTeamCount(data.teamCount || 2);
+        
+        // Sync với localStorage cho Formation Builder (chỉ khi có teams)
+        if (teams.length > 0) {
+          const currentLocal = localStorage.getItem('splitTeams');
+          const firebaseStr = JSON.stringify(teams);
+          
+          if (!currentLocal || currentLocal !== firebaseStr) {
+            localStorage.setItem('splitTeams', firebaseStr);
+          }
+        }
       }
     });
   }, [tierPoints]);
@@ -388,7 +403,10 @@ export default function Team() {
   };
   
   // Kiểm tra tổng điểm đội
-  const totalPoints = (team) => team.reduce((sum, p) => sum + p.points, 0);
+  // Memoized total points để tránh tính toán lại
+  const totalPoints = useCallback((team) => {
+    return team.reduce((sum, p) => sum + p.points, 0);
+  }, []);
 
   const handleReset = async () => {
     try {
@@ -398,6 +416,10 @@ export default function Team() {
         reservePlayers: [],
         teamCount: 2
       });
+      
+      // Clear localStorage for Formation Builder
+      localStorage.removeItem('splitTeams');
+      
       setWarnings([]);
       message.warning('Đã reset danh sách đội');
     } catch (error) {
@@ -405,48 +427,101 @@ export default function Team() {
     }
   };
 
-  // Xử lý drag & drop
-  const handleOnDragEnd = async (result) => {
-    const { destination, source, draggableId } = result;
+  // Native HTML5 drag & drop state
+  const [draggedPlayer, setDraggedPlayer] = useState(null);
+  const [draggedFromTeam, setDraggedFromTeam] = useState(null);
+
+  // Handle drag start
+  const handleDragStart = useCallback((e, player, teamIndex) => {
+    setDraggedPlayer(player);
+    setDraggedFromTeam(teamIndex);
     
-    // Nếu không có destination hoặc vị trí không đổi
-    if (!destination || 
-        (destination.droppableId === source.droppableId && destination.index === source.index)) {
+    // Set data for drag operation
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', JSON.stringify({
+      playerId: player.id,
+      playerName: player.name,
+      sourceTeam: teamIndex
+    }));
+    
+    // Visual feedback
+    e.currentTarget.style.opacity = '0.5';
+    document.body.style.cursor = 'grabbing';
+  }, []);
+
+  // Handle drag end
+  const handleDragEnd = useCallback((e) => {
+    e.currentTarget.style.opacity = '1';
+    document.body.style.cursor = 'default';
+  }, []);
+
+  // Handle drop
+  const handleDrop = useCallback((e, dropTeamIndex) => {
+    e.preventDefault();
+    
+    if (!draggedPlayer || draggedFromTeam === null) {
       return;
     }
 
-    const newTeams = [...teams];
-    const sourceTeamIndex = parseInt(source.droppableId.replace('team-', ''));
-    const destTeamIndex = parseInt(destination.droppableId.replace('team-', ''));
-    
-    // Tìm cầu thủ được drag
-    const draggedPlayer = newTeams[sourceTeamIndex].find(player => 
-      `${player.id}-${player.name}` === draggableId
-    );
-    
-    if (!draggedPlayer) return;
+    // Same team, no action needed
+    if (draggedFromTeam === dropTeamIndex) {
+      setDraggedPlayer(null);
+      setDraggedFromTeam(null);
+      return;
+    }
 
-    // Xóa cầu thủ khỏi team nguồn
-    newTeams[sourceTeamIndex] = newTeams[sourceTeamIndex].filter(player => 
-      `${player.id}-${player.name}` !== draggableId
+    const newTeams = teams.map(t => [...t]);
+    
+    // Remove from source team
+    newTeams[draggedFromTeam] = newTeams[draggedFromTeam].filter(p => 
+      !(p.id === draggedPlayer.id && p.name === draggedPlayer.name)
     );
     
-    // Thêm cầu thủ vào team đích
-    newTeams[destTeamIndex].splice(destination.index, 0, draggedPlayer);
+    // Add to destination team
+    newTeams[dropTeamIndex].push(draggedPlayer);
     
-    // Cập nhật Firebase
-    try {
-      await set(ref(db, "teams"), {
-        teams: newTeams,
-        reservePlayers: [],
-        teamCount: teamCount
+    // Update state immediately
+    setTeams(newTeams);
+    
+    // Save to localStorage for Formation Builder sync
+    localStorage.setItem('splitTeams', JSON.stringify(newTeams));
+    
+    // Firebase update in background
+    set(ref(db, "teams"), {
+      teams: newTeams,
+      reservePlayers: [],
+      teamCount: teamCount
+    }).catch(error => {
+      console.error('Lỗi khi cập nhật Firebase:', error);
+    });
+    
+    // Reset drag state
+    setDraggedPlayer(null);
+    setDraggedFromTeam(null);
+  }, [draggedPlayer, draggedFromTeam, teams, teamCount]);
+
+  // Handle drag over
+  const handleDragOver = useCallback((e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  }, []);
+
+  // Handle drag enter
+  const handleDragEnter = useCallback((e) => {
+    e.preventDefault();
+  }, []);
+
+  // Memoized sorted teams (simplified for native drag & drop)
+  const sortedTeamsWithIndex = useMemo(() => {
+    const positionOrder = { 'GK': 1, 'DEF': 2, 'MID': 3, 'ATT': 4 };
+    return teams.map(team => {
+      const sortedTeam = [...team].sort((a, b) => {
+        return (positionOrder[a.role] || 5) - (positionOrder[b.role] || 5);
       });
       
-      message.success(`Đã chuyển ${draggedPlayer.name} sang Đội ${destTeamIndex + 1}`);
-    } catch (error) {
-      message.error('Có lỗi khi chuyển cầu thủ!');
-    }
-  };
+      return { sortedTeam };
+    });
+  }, [teams]);
 
   // Component hiển thị role badge
   const RoleBadge = ({ role }) => {
@@ -471,6 +546,124 @@ export default function Team() {
       </span>
     );
   };
+
+  // Native HTML5 Team Component
+  const TeamComponent = React.memo(({ team, teamIndex, sortedTeam, currentUser, totalPoints }) => {
+    const [isDragOver, setIsDragOver] = useState(false);
+
+    const handleTeamDrop = useCallback((e) => {
+      setIsDragOver(false);
+      handleDrop(e, teamIndex);
+    }, [teamIndex]);
+
+    const handleTeamDragOver = useCallback((e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+    }, []);
+
+    const handleTeamDragEnter = useCallback((e) => {
+      e.preventDefault();
+      setIsDragOver(true);
+    }, [teamIndex]);
+
+    const handleTeamDragLeave = useCallback((e) => {
+      // Only hide if leaving the container, not child elements
+      if (!e.currentTarget.contains(e.relatedTarget)) {
+        setIsDragOver(false);
+      }
+    }, [teamIndex]);
+
+    return (
+      <TeamCard 
+        key={teamIndex}
+        title={`Đội ${teamIndex + 1} (${totalPoints(team).toFixed(1)} điểm)`}
+      >
+        <PlayerList
+          onDrop={handleTeamDrop}
+          onDragOver={handleTeamDragOver}
+          onDragEnter={handleTeamDragEnter}
+          onDragLeave={handleTeamDragLeave}
+          style={{
+            backgroundColor: isDragOver ? 'rgba(59, 130, 246, 0.15)' : 'transparent',
+            minHeight: '120px',
+            borderRadius: '12px',
+            border: isDragOver ? '2px dashed rgba(59, 130, 246, 0.6)' : '2px dashed rgba(255, 255, 255, 0.1)',
+            padding: '8px',
+            transition: 'all 0.2s ease'
+          }}
+        >
+          {sortedTeam.map((player, playerIndex) => (
+            <DraggablePlayer
+              key={`${player.id}-${player.name}-${playerIndex}`}
+              player={player}
+              teamIndex={teamIndex}
+              currentUser={currentUser}
+            />
+          ))}
+        </PlayerList>
+      </TeamCard>
+    );
+  });
+
+  // Native HTML5 Draggable Player
+  const DraggablePlayer = React.memo(({ player, teamIndex, currentUser }) => {
+    const canDrag = currentUser && currentUser.isAdmin;
+    
+    const handlePlayerDragStart = useCallback((e) => {
+      handleDragStart(e, player, teamIndex);
+    }, [player, teamIndex]);
+
+    const handlePlayerDragEnd = useCallback((e) => {
+      handleDragEnd(e);
+    }, [player]);
+    
+    return (
+      <li
+        draggable={canDrag}
+        onDragStart={canDrag ? handlePlayerDragStart : undefined}
+        onDragEnd={canDrag ? handlePlayerDragEnd : undefined}
+        style={{
+          cursor: canDrag ? 'grab' : 'default',
+          userSelect: 'none',
+          padding: '10px 14px',
+          margin: '6px 0',
+          background: 'rgba(255, 255, 255, 0.05)',
+          borderRadius: '8px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          minHeight: '44px',
+          transition: 'all 0.2s ease',
+          WebkitUserDrag: canDrag ? 'element' : 'none',
+        }}
+        onMouseEnter={(e) => {
+          if (canDrag) {
+            e.currentTarget.style.background = 'rgba(255, 255, 255, 0.1)';
+            e.currentTarget.style.cursor = 'grab';
+          }
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)';
+        }}
+        onMouseDown={(e) => {
+          if (canDrag) {
+            e.currentTarget.style.cursor = 'grabbing';
+          }
+        }}
+        onMouseUp={(e) => {
+          if (canDrag) {
+            e.currentTarget.style.cursor = 'grab';
+          }
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <RoleBadge role={player.role} />
+          <span style={{ pointerEvents: 'none' }}>{player.name}</span>
+        </div>
+        <PlayerTier tier={player.tier} style={{ pointerEvents: 'none' }}>{player.tier}</PlayerTier>
+      </li>
+    );
+  });
 
   return (
     <TeamsContainer>
@@ -530,74 +723,22 @@ export default function Team() {
         </StyledButton>
       </ControlsContainer>
 
-      <DragDropContext onDragEnd={handleOnDragEnd}>
-        <TeamsGrid>
-          {teams.map((team, teamIndex) => {
-            // Sort team theo position: GK → DEF → MID → ATT (chỉ cho hiển thị)
-            const positionOrder = { 'GK': 1, 'DEF': 2, 'MID': 3, 'ATT': 4 };
-            const sortedTeam = [...team].sort((a, b) => {
-              return (positionOrder[a.role] || 5) - (positionOrder[b.role] || 5);
-            });
-            
-            return (
-              <TeamCard 
-                key={teamIndex}
-                title={`Đội ${teamIndex + 1} (${totalPoints(team).toFixed(1)} điểm)`}
-              >
-                <Droppable droppableId={`team-${teamIndex}`} isDropDisabled={!(currentUser && currentUser.isAdmin)}>
-                  {(provided, snapshot) => (
-                    <PlayerList
-                      ref={provided.innerRef}
-                      {...provided.droppableProps}
-                      style={{
-                        backgroundColor: snapshot.isDraggingOver ? 'rgba(59, 130, 246, 0.1)' : 'transparent',
-                        minHeight: '50px',
-                        transition: snapshot.isDraggingOver ? 'none' : 'background-color 0.15s ease'
-                      }}
-                    >
-                      {sortedTeam.map((player, playerIndex) => {
-                        // Tìm index gốc của player trong team chưa sort (cho drag & drop)
-                        const originalIndex = team.findIndex(p => p.id === player.id && p.name === player.name);
-                        return (
-                          <Draggable 
-                            key={`${player.id}-${player.name}`}
-                            draggableId={`${player.id}-${player.name}`}
-                            index={originalIndex} // Dùng originalIndex để drag & drop hoạt động đúng
-                            isDragDisabled={!(currentUser && currentUser.isAdmin)}
-                          >
-                            {(provided, snapshot) => (
-                              <li
-                                ref={provided.innerRef}
-                                {...provided.draggableProps}
-                                {...provided.dragHandleProps}
-                                style={{
-                                  ...provided.draggableProps.style,
-                                  backgroundColor: snapshot.isDragging ? 'rgba(99, 102, 241, 0.3)' : 'rgba(255, 255, 255, 0.05)',
-                                  cursor: currentUser && currentUser.isAdmin ? 'grab' : 'default',
-                                  opacity: snapshot.isDragging ? 0.9 : 1,
-                                  userSelect: 'none',
-                                  transition: snapshot.isDragging ? 'none' : 'all 0.2s ease'
-                                }}
-                              >
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                  <RoleBadge role={player.role} />
-                                  <span>{player.name}</span>
-                                </div>
-                                <PlayerTier tier={player.tier}>{player.tier}</PlayerTier>
-                              </li>
-                            )}
-                          </Draggable>
-                        );
-                      })}
-                      {provided.placeholder}
-                    </PlayerList>
-                  )}
-                </Droppable>
-              </TeamCard>
-            );
-          })}
-        </TeamsGrid>
-      </DragDropContext>
+      <TeamsGrid>
+        {teams.map((team, teamIndex) => {
+          const { sortedTeam } = sortedTeamsWithIndex[teamIndex];
+          
+          return (
+            <TeamComponent
+              key={teamIndex}
+              team={team}
+              teamIndex={teamIndex}
+              sortedTeam={sortedTeam}
+              currentUser={currentUser}
+              totalPoints={totalPoints}
+            />
+          );
+        })}
+      </TeamsGrid>
     </TeamsContainer>
   );
 }

@@ -51,10 +51,8 @@ export default function FormationBuilder() {
   React.useEffect(() => {
     try {
       const saved = localStorage.getItem("formationBoards");
-      console.log('Loading saved formation:', saved);
       if (saved) {
         const parsed = JSON.parse(saved);
-        console.log('Parsed saved formation:', parsed);
         if (parsed && Array.isArray(parsed) && parsed.length > 0) {
           // Ensure each board has required properties
           const validBoards = parsed.map(board => ({
@@ -62,12 +60,11 @@ export default function FormationBuilder() {
             ...board,
             playerPositions: board.playerPositions || {}
           }));
-          console.log('Setting boards to:', validBoards);
           setBoards(validBoards);
         }
       }
     } catch (e) {
-      console.log('Failed to load saved formation:', e);
+      // Silent fail
     }
   }, []);
 
@@ -110,7 +107,6 @@ export default function FormationBuilder() {
         formationKey: b.formationKey,
         playerPositions: b.playerPositions,
       }));
-      console.log('Auto-saving formation:', payload);
       localStorage.setItem("formationBoards", JSON.stringify(payload));
     }
   }, [boards, isInitialLoad]);
@@ -160,23 +156,25 @@ export default function FormationBuilder() {
 
   const syncFromTeams = () => {
     try {
-      // Lấy data từ localStorage của trang chia đội
-      const teamsData = localStorage.getItem('splitTeams');
-      if (!teamsData) {
-        alert('Chưa có dữ liệu chia đội. Vui lòng vào trang "Chia đội tự động" trước!');
-        return;
-      }
+      // Force refresh localStorage data
+      setTimeout(() => {
+        const teamsData = localStorage.getItem('splitTeams');
+        if (!teamsData) {
+          alert('Chưa có dữ liệu chia đội. Vui lòng vào trang "Chia đội tự động" trước!');
+          return;
+        }
 
-      const teams = JSON.parse(teamsData);
-      if (!teams || teams.length < 2) {
-        alert('Cần ít nhất 2 đội để đồng bộ!');
-        return;
-      }
+        const teams = JSON.parse(teamsData);
+        
+        if (!teams || teams.length < 2) {
+          alert('Cần ít nhất 2 đội để đồng bộ!');
+          return;
+        }
 
-      // Logic tạo sân theo số đội với màu viền khác nhau
-      let combinedTeams = [];
-      let boardNames = [];
-      let teamColors = [];
+        // Logic tạo sân theo số đội với màu viền khác nhau
+        let combinedTeams = [];
+        let boardNames = [];
+        let teamColors = [];
       
       if (teams.length === 2) {
         // 2 đội → 1 sân với tất cả cầu thủ
@@ -271,31 +269,18 @@ export default function FormationBuilder() {
         };
       };
 
-      const newBoards = currentBoards.slice(0, requiredBoards).map((board, boardIndex) => {
+        const newBoards = currentBoards.slice(0, requiredBoards).map((board, boardIndex) => {
         const team = combinedTeams[boardIndex];
         if (!team) return board;
 
-        const playerPositions = {};
+        const playerPositions = {}; // Clear all old positions
 
         // Nếu chỉ có 1 sân (2 đội gộp) thì chia ra 2 bên
         if (requiredBoards === 1 && teams.length === 2) {
-          console.log('=== DEBUG TEAM SYNC ===');
-          console.log('Team 0:', teams[0]);
-          console.log('Team 1:', teams[1]);
-          
-          // Kiểm tra GK distribution
-          const team0GK = teams[0].filter(p => p.role === 'GK');
-          const team1GK = teams[1].filter(p => p.role === 'GK');
-          console.log('Team 0 GK:', team0GK.map(p => p.name));
-          console.log('Team 1 GK:', team1GK.map(p => p.name));
-          
-          const boardColors = teamColors[boardIndex];
-          
           // Chia team thành 2 nửa để đặt 2 bên vạch giữa
           [teams[0], teams[1]].forEach((subTeam, teamIndex) => {
             const isSecondHalf = teamIndex === 1; // Team 2 ở bên phải
             const teamColorClass = teamIndex === 0 ? 'team-blue' : 'team-red';
-            console.log(`Processing team ${teamIndex + 1}, isSecondHalf:`, isSecondHalf, 'colorClass:', teamColorClass);
             
             const playersByRole = {
               'GK': [],
@@ -316,7 +301,13 @@ export default function FormationBuilder() {
 
               playersInRole.forEach((player, index) => {
                 const position = getPositionForPlayer(role, index, totalInRole, isSecondHalf);
-                const playerId = player.firebaseKey || player.id || player.name;
+                // Try multiple ways to get player ID to match with players array
+                const playerId = player.firebaseKey || player.id || player.key || 
+                  Object.keys(players).find(key => {
+                    const p = players[key];
+                    return p && (p.name === player.name || p.username === player.username);
+                  }) || player.name;
+                
                 
                 playerPositions[playerId] = {
                   x: position.x,
@@ -327,23 +318,20 @@ export default function FormationBuilder() {
             });
           });
         } else {
-          // Cho trường hợp 3/4 đội (2 sân riêng)
-          console.log(`=== Processing board ${boardIndex + 1} ===`);
-          console.log('Combined team:', team);
-          
-          // Chia team thành 2 nửa để đặt 2 bên sân
-          const midPoint = Math.ceil(team.length / 2);
-          const firstHalf = team.slice(0, midPoint);
-          const secondHalf = team.slice(midPoint);
-          
-          console.log('First half (left side):', firstHalf.map(p => p.name));
-          console.log('Second half (right side):', secondHalf.map(p => p.name));
+          // Cho trường hợp 3/4 đội (2 sân riêng) - giữ nguyên team structure
+          let originalTeams = [];
+          if (boardIndex === 0 && teams.length >= 3) {
+            // Board 1: Team 1 + Team 2
+            originalTeams = [teams[0], teams[1]];
+          } else if (boardIndex === 1 && teams.length >= 3) {
+            // Board 2: Team 3 (+ Team 4 nếu có)
+            originalTeams = teams.length === 4 ? [teams[2], teams[3]] : [teams[2]];
+          }
 
-          // Xử lý nửa đầu (bên trái)
-          const boardColors = teamColors[boardIndex];
-          [firstHalf, secondHalf].forEach((halfTeam, halfIndex) => {
-            const isSecondHalf = halfIndex === 1;
-            const teamColorClass = halfIndex === 0 ? 
+          // Xử lý từng team gốc
+          originalTeams.forEach((subTeam, teamIndex) => {
+            const isSecondHalf = teamIndex === 1;
+            const teamColorClass = teamIndex === 0 ? 
               (boardIndex === 0 ? 'team-blue' : 'team-green') : 
               (boardIndex === 0 ? 'team-red' : 'team-orange');
             
@@ -354,7 +342,7 @@ export default function FormationBuilder() {
               'ATT': []
             };
 
-            halfTeam.forEach(player => {
+            subTeam.forEach(player => {
               const role = player.role || 'ATT';
               playersByRole[role].push(player);
             });
@@ -365,7 +353,14 @@ export default function FormationBuilder() {
 
               playersInRole.forEach((player, index) => {
                 const position = getPositionForPlayer(role, index, totalInRole, isSecondHalf);
-                const playerId = player.firebaseKey || player.id || player.name;
+                // Try multiple ways to get player ID to match with players array
+                const playerId = player.firebaseKey || player.id || player.key || 
+                  Object.keys(players).find(key => {
+                    const p = players[key];
+                    return p && (p.name === player.name || p.username === player.username);
+                  }) || player.name;
+                
+                console.log(`Assigning player ${player.name} with ID ${playerId} to position:`, position);
                 
                 playerPositions[playerId] = {
                   x: position.x,
@@ -384,8 +379,10 @@ export default function FormationBuilder() {
         };
       });
 
-      setBoards(newBoards);
-      alert(`Đã đồng bộ ${teams.length} đội vào ${requiredBoards} sân!`);
+
+        setBoards(newBoards);
+        alert(`Đã đồng bộ ${teams.length} đội vào ${requiredBoards} sân!`);
+      }, 100); // Small delay to ensure localStorage is updated
     } catch (error) {
       console.error('Lỗi đồng bộ:', error);
       alert('Có lỗi xảy ra khi đồng bộ dữ liệu!');
@@ -404,7 +401,6 @@ export default function FormationBuilder() {
 
   // Player picker modal helpers
   const openPicker = (boardId) => {
-    console.log('Opening picker for board:', boardId);
     setActiveBoard(boardId);
     setPickerOpen(true);
   };
@@ -416,21 +412,10 @@ export default function FormationBuilder() {
   };
 
   const assignPlayerToBoard = (playerId) => {
-    console.log('=== ASSIGN PLAYER START ===');
-    console.log('Player ID:', playerId);
-    console.log('Active Board:', activeBoard);
-    console.log('Current boards state:', boards);
+    if (!activeBoard) return;
     
-    if (!activeBoard) {
-      console.log('ERROR: No active board!');
-      return;
-    }
-    
-    // Direct state update with logging
     setBoards((prevBoards) => {
-      console.log('Previous boards:', prevBoards);
-      
-      const updatedBoards = prevBoards.map((board) => {
+      return prevBoards.map((board) => {
         if (board.id === activeBoard) {
           const newPositions = { ...board.playerPositions };
           
@@ -446,8 +431,6 @@ export default function FormationBuilder() {
           const randomY = 40 + Math.random() * 20; // 40-60%
           newPositions[playerId] = { x: randomX, y: randomY };
           
-          console.log('Updated board positions:', newPositions);
-          
           return {
             ...board,
             playerPositions: newPositions
@@ -455,12 +438,8 @@ export default function FormationBuilder() {
         }
         return board;
       });
-      
-      console.log('Final updated boards:', updatedBoards);
-      return updatedBoards;
     });
     
-    console.log('=== ASSIGN PLAYER END ===');
     closePicker();
   };
 
@@ -596,21 +575,11 @@ export default function FormationBuilder() {
           </div>
           <div className="pitch-players">
             {board.playerPositions && Object.entries(board.playerPositions).map(([playerId, pos]) => {
-              console.log('=== RENDER PLAYER ===');
-              console.log('Player ID:', playerId);
-              console.log('Position:', pos);
-              console.log('Team Color Class:', pos.teamColorClass);
-              console.log('All players:', players);
-              console.log('Player map:', playerById);
-              
               const player = playerById.get(playerId);
-              console.log('Found player:', player);
               
               if (!player) {
-                console.log('ERROR: Player not found in map for ID:', playerId);
                 // Try to find by alternate methods
                 const altPlayer = players.find(p => p.id === playerId || p.firebaseKey === playerId);
-                console.log('Alternative player search:', altPlayer);
                 if (!altPlayer) return null;
                 
               return (
