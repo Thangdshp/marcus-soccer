@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, Button, Select, Avatar, Tag, Modal, List, Divider, message } from 'antd';
 import { UserOutlined, TrophyOutlined, CrownOutlined, ReloadOutlined } from '@ant-design/icons';
-import { ref, onValue, set, remove } from 'firebase/database';
+import { ref, onValue, set, update, remove } from 'firebase/database';
 import { db } from '../firebase';
 import { getTierImage } from '../data/players';
 
@@ -68,10 +68,33 @@ const CaptainDraft = () => {
     return () => unsub();
   }, [attendedPlayers]);
 
-  const writeDraft = useCallback((draftData) => {
+  const writeDraft = useCallback((partialData, replaceAll = false) => {
     const draftRef = ref(db, 'draft/current');
-    return set(draftRef, { ...draftData, updatedAt: Date.now() });
+    const payload = { ...partialData, updatedAt: Date.now() };
+    return replaceAll ? set(draftRef, payload) : update(draftRef, payload);
   }, []);
+
+  const serializePlayer = (p) => ({
+    id: p?.id ?? null,
+    firebaseKey: p?.firebaseKey ?? null,
+    name: p?.name ?? '',
+    username: p?.username ?? '',
+    tier: p?.tier ?? '',
+    role: p?.role ?? '',
+    avatarUrl: p?.avatarUrl || p?.image || ''
+  });
+
+  const pickRandomUnique = useCallback((list, n) => {
+    const arr = [...list];
+    const winners = [];
+    while (winners.length < n && arr.length > 0) {
+      const i = Math.floor(Math.random() * arr.length);
+      winners.push(arr.splice(i, 1)[0]);
+    }
+    return winners;
+  }, []);
+
+
 
   // Load current user
   useEffect(() => {
@@ -92,26 +115,22 @@ const CaptainDraft = () => {
     if (numTeams === 2) {
       // Snake draft: A → B → B → A → A → B...
       const order = [];
-      let rounds = Math.ceil(attendedPlayers.length / numTeams);
+      let rounds = Math.ceil(availablePlayers.length / numTeams);
       
       for (let round = 0; round < rounds; round++) {
         if (round % 2 === 0) {
-          // Forward: 0, 1
-          for (let i = 0; i < numTeams; i++) {
-            order.push(i);
-          }
+          // Forward: A, B
+          order.push(0, 1);
         } else {
-          // Reverse: 1, 0
-          for (let i = numTeams - 1; i >= 0; i--) {
-            order.push(i);
-          }
+          // Reverse: B, A  
+          order.push(1, 0);
         }
       }
       return order;
     } else {
       // Round robin: A → B → C → D → A → B...
       const order = [];
-      let rounds = Math.ceil(attendedPlayers.length / numTeams);
+      let rounds = Math.ceil(availablePlayers.length / numTeams);
       
       for (let round = 0; round < rounds; round++) {
         for (let i = 0; i < numTeams; i++) {
@@ -120,7 +139,7 @@ const CaptainDraft = () => {
       }
       return order;
     }
-  }, [attendedPlayers.length]);
+  }, [availablePlayers.length]);
 
   // Start draft
   const startDraft = () => {
@@ -134,20 +153,33 @@ const CaptainDraft = () => {
       id: index,
       captain: captain,
       players: [captain],
-      name: `Đội ${String.fromCharCode(65 + index)}` // A, B, C, D
+      name: `Đội ${index + 1}` // 1, 2, 3, 4
     }));
 
     // Remove captains from available players
     const remaining = attendedPlayers.filter(p => 
-      !captains.some(c => c.id === p.id || c.firebaseKey === p.firebaseKey)
+      !captains.some(c => {
+        const playerId = p.id || p.firebaseKey;
+        const captainId = c.id || c.firebaseKey;
+        return playerId === captainId;
+      })
     );
 
     const order = generatePickOrder(numberOfTeams);
+    console.log('=== DRAFT START DEBUG ===');
+    console.log('Available players count:', availablePlayers.length);
+    console.log('Number of teams:', numberOfTeams);
+    console.log('Generated pick order:', order);
+    console.log('First 10 picks:', order.slice(0, 10));
     const draftData = {
       numberOfTeams,
-      captains,
-      teams: initialTeams,
-      availablePlayers: remaining,
+      captains: captains.map(serializePlayer),
+      teams: initialTeams.map(t => ({
+        ...t,
+        captain: serializePlayer(t.captain),
+        players: t.players.map(serializePlayer)
+      })),
+      availablePlayers: remaining.map(serializePlayer),
       pickOrder: order,
       currentTurn: 0,
       phase: 'picking'
@@ -161,12 +193,13 @@ const CaptainDraft = () => {
     setPhase('picking');
 
     // Broadcast to everyone
-    writeDraft(draftData);
+    writeDraft(draftData, true);
   };
 
   // Pick a player
   const pickPlayer = (player) => {
     const currentTeamIndex = pickOrder[currentTurn];
+    console.log(`Picking player: ${player.name}, Team: ${currentTeamIndex}, Turn: ${currentTurn}`);
     
     // Add player to current team
     const newTeams = teams.map((team, index) => {
@@ -180,9 +213,11 @@ const CaptainDraft = () => {
     });
 
     // Remove player from available list
-    const newAvailable = availablePlayers.filter(p => 
-      p.id !== player.id && p.firebaseKey !== player.firebaseKey
-    );
+    const newAvailable = availablePlayers.filter(p => {
+      const playerId = p.id || p.firebaseKey;
+      const selectedId = player.id || player.firebaseKey;
+      return playerId !== selectedId;
+    });
 
     const isContinue = currentTurn < pickOrder.length - 1 && newAvailable.length > 0;
 
@@ -199,9 +234,13 @@ const CaptainDraft = () => {
     // Broadcast
     writeDraft({
       numberOfTeams,
-      captains,
-      teams: newTeams,
-      availablePlayers: newAvailable,
+      captains: captains.map(serializePlayer),
+      teams: newTeams.map(t => ({
+        ...t,
+        captain: serializePlayer(t.captain),
+        players: t.players.map(serializePlayer)
+      })),
+      availablePlayers: newAvailable.map(serializePlayer),
       pickOrder,
       currentTurn: isContinue ? currentTurn + 1 : currentTurn,
       phase: isContinue ? 'picking' : 'completed'
@@ -248,25 +287,32 @@ const CaptainDraft = () => {
 
   // Add captain
   const addCaptain = (player) => {
+    console.log('Adding captain:', player.name, 'Current captains:', captains.length);
+    
     if (captains.length >= numberOfTeams) {
       message.warning(`Chỉ được chọn tối đa ${numberOfTeams} đội trưởng!`);
       return;
     }
     
-    if (captains.some(c => c.id === player.id || c.firebaseKey === player.firebaseKey)) {
+    if (captains.some(c => {
+      const playerId = player.id || player.firebaseKey;
+      const captainId = c.id || c.firebaseKey;
+      return playerId === captainId;
+    })) {
       message.warning('Cầu thủ này đã được chọn làm đội trưởng!');
       return;
     }
 
     const newCaptains = [...captains, player];
+    console.log('New captains:', newCaptains.map(c => c.name));
     setCaptains(newCaptains);
     if (isAdmin) {
       writeDraft({
         numberOfTeams,
-        captains: newCaptains,
+        captains: newCaptains.map(serializePlayer),
         phase: 'setup',
         teams: [],
-        availablePlayers: attendedPlayers,
+        availablePlayers: attendedPlayers.map(serializePlayer),
         pickOrder: [],
         currentTurn: 0
       });
@@ -275,17 +321,19 @@ const CaptainDraft = () => {
 
   // Remove captain
   const removeCaptain = (player) => {
-    const newCaptains = captains.filter(c => 
-      c.id !== player.id && c.firebaseKey !== player.firebaseKey
-    );
+    const newCaptains = captains.filter(c => {
+      const playerId = player.id || player.firebaseKey;
+      const captainId = c.id || c.firebaseKey;
+      return playerId !== captainId;
+    });
     setCaptains(newCaptains);
     if (isAdmin) {
       writeDraft({
         numberOfTeams,
-        captains: newCaptains,
+        captains: newCaptains.map(serializePlayer),
         phase: 'setup',
         teams: [],
-        availablePlayers: attendedPlayers,
+        availablePlayers: attendedPlayers.map(serializePlayer),
         pickOrder: [],
         currentTurn: 0
       });
@@ -335,33 +383,20 @@ const CaptainDraft = () => {
   const canPickNow = !!(isAdmin || isCurrentCaptain);
 
   return (
-    <div className="container">
+    <div className="draft-wrap">
       {/* Header */}
-      <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-        <h1 style={{ color: '#fff', fontSize: '28px', fontWeight: 'bold', marginBottom: '8px' }}>
-          Pick Tướng
-        </h1>
-        <p style={{ color: '#bfbfbf', fontSize: '14px', margin: 0 }}>
-          Chế độ draft công bằng - Đội trưởng lần lượt chọn cầu thủ
-        </p>
+      <div className="draft-header-text">
+        <h1>Pick Tướng</h1>
       </div>
 
       {/* Setup Phase */}
       {phase === 'setup' && (
-        <div className="draft-setup">
+        <div className="draft-setup draft-card">
           {/* Team Count Selection */}
           <div className="setup-section">
-            <h3 style={{ color: '#fff', marginBottom: '15px', fontSize: '18px' }}>
-              Thiết lập Draft
-            </h3>
+            <h3 className="draft-section-title">Thiết lập Draft</h3>
             
-            <div style={{ 
-              backgroundColor: '#1f1f1f', 
-              padding: '20px', 
-              borderRadius: '8px',
-              border: '1px solid #434343',
-              marginBottom: '25px'
-            }}>
+            <div>
               <div style={{ marginBottom: '20px' }}>
                 <label style={{ 
                   color: '#fff', 
@@ -374,7 +409,9 @@ const CaptainDraft = () => {
                 </label>
                 <Select
                   value={numberOfTeams}
-                  onChange={setNumberOfTeams}
+                  onChange={(value) => {
+                    setNumberOfTeams(value);
+                  }}
                   style={{ width: '100%', maxWidth: '200px' }}
                   size="large"
                   disabled={!isAdmin}
@@ -386,28 +423,96 @@ const CaptainDraft = () => {
               </div>
 
               {!isAdmin && (
-                <div style={{ 
-                  padding: '12px',
-                  backgroundColor: '#1f1f1f',
-                  border: '1px solid #ff4d4f',
-                  borderRadius: '8px',
-                  color: '#ff4d4f'
-                }}>
-                  Chỉ Admin mới có thể thiết lập draft
-                </div>
+                <div className="draft-card" style={{ color: '#ff4d4f', borderColor: '#ff4d4f' }}>Chỉ Admin mới có thể thiết lập draft</div>
               )}
             </div>
           </div>
 
           {/* Captain Selection */}
           <div className="captain-selection">
-            <h4 style={{ 
-              color: '#fff', 
-              marginBottom: '15px',
-              fontSize: '16px'
+            <h4 style={{ color: '#fff', marginBottom: '10px', fontSize: '16px' }}>Chọn đội trưởng ({captains.length}/{numberOfTeams})</h4>
+            <div style={{ 
+              display: 'grid', 
+              gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', 
+              gap: '8px',
+              marginBottom: '20px'
             }}>
-              Chọn đội trưởng ({captains.length}/{numberOfTeams})
-            </h4>
+              {attendedPlayers.map(p => {
+                const isSelected = captains.some(c => (c.firebaseKey || c.id) === (p.firebaseKey || p.id));
+                return (
+                  <div
+                    key={p.firebaseKey || p.id}
+                    onClick={() => {
+                      if (!isAdmin) return;
+                      if (isSelected) {
+                        const newCaptains = captains.filter(c => (c.firebaseKey || c.id) !== (p.firebaseKey || p.id));
+                        setCaptains(newCaptains);
+                      } else if (captains.length < numberOfTeams) {
+                        const newCaptains = [...captains, p];
+                        setCaptains(newCaptains);
+                      }
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '8px',
+                      backgroundColor: isSelected ? 'rgba(24, 144, 255, 0.2)' : 'rgba(255, 255, 255, 0.06)',
+                      border: isSelected ? '1px solid #1890ff' : '1px solid rgba(255, 255, 255, 0.1)',
+                      borderRadius: '6px',
+                      cursor: isAdmin ? 'pointer' : 'not-allowed',
+                      opacity: !isAdmin ? 0.5 : 1,
+                      transition: 'all 0.2s ease'
+                    }}
+                  >
+                    <Avatar 
+                      size={32} 
+                      src={p.imageUrl || p.photoURL || p.image || p.avatarUrl} 
+                      style={{ border: '2px solid rgba(255, 255, 255, 0.2)' }}
+                    >
+                      {p.name?.charAt(0) || 'P'}
+                    </Avatar>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ 
+                        color: '#fff', 
+                        fontSize: '13px', 
+                        fontWeight: '600',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis'
+                      }}>
+                        {p.name}
+                      </div>
+                      <div style={{ 
+                        color: '#8c8c8c', 
+                        fontSize: '11px',
+                        display: 'flex',
+                        gap: '4px'
+                      }}>
+                        <span style={{ 
+                          backgroundColor: getTierColor(p.tier),
+                          color: '#fff',
+                          padding: '1px 4px',
+                          borderRadius: '3px',
+                          fontSize: '10px'
+                        }}>
+                          {p.tier}
+                        </span>
+                        <span style={{ 
+                          backgroundColor: getRoleColor(p.role),
+                          color: '#fff',
+                          padding: '1px 4px',
+                          borderRadius: '3px',
+                          fontSize: '10px'
+                        }}>
+                          {p.role}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
 
             {attendedPlayers.length === 0 ? (
               <div style={{
@@ -425,112 +530,7 @@ const CaptainDraft = () => {
                 </div>
               </div>
             ) : (
-              <div style={{ 
-                display: 'grid', 
-                gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', 
-                gap: '12px' 
-              }}>
-                {attendedPlayers.map(player => {
-                  const isCaptain = captains.some(c => 
-                    c.id === player.id || c.firebaseKey === player.firebaseKey
-                  );
-                  
-                  return (
-                    <div
-                      key={player.id || player.firebaseKey}
-                      className="captain-card"
-                      style={{
-                        padding: '15px',
-                        backgroundColor: isCaptain ? '#1f1f1f' : '#1f1f1f',
-                        border: isCaptain ? '2px solid #1890ff' : '1px solid #434343',
-                        borderRadius: '8px',
-                        cursor: isAdmin ? 'pointer' : 'default',
-                        transition: 'all 0.2s ease',
-                        position: 'relative'
-                      }}
-                      onClick={() => {
-                        if (!isAdmin) return;
-                        if (isCaptain) {
-                          removeCaptain(player);
-                        } else {
-                          addCaptain(player);
-                        }
-                      }}
-                      onMouseEnter={(e) => {
-                        if (isAdmin && !isCaptain) {
-                          e.currentTarget.style.backgroundColor = '#2a2a2a';
-                        }
-                      }}
-                      onMouseLeave={(e) => {
-                        if (!isCaptain) {
-                          e.currentTarget.style.backgroundColor = '#1f1f1f';
-                        }
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <Avatar 
-                          size={48}
-                          src={player.avatarUrl} 
-                          icon={<UserOutlined />}
-                          style={{
-                            border: isCaptain ? '2px solid #1890ff' : '1px solid #434343'
-                          }}
-                        />
-                        <div style={{ flex: 1 }}>
-                          <div style={{ 
-                            color: '#fff', 
-                            fontWeight: '600',
-                            fontSize: '15px',
-                            marginBottom: '6px'
-                          }}>
-                            {player.name}
-                            {isCaptain && <span style={{ color: '#1890ff' }}> (Đội trưởng)</span>}
-                          </div>
-                          <div style={{ display: 'flex', gap: '6px' }}>
-                            <Tag 
-                              color={getTierColor(player.tier)} 
-                              style={{ 
-                                margin: 0,
-                                fontSize: '12px',
-                                fontWeight: '500'
-                              }}
-                            >
-                              Tier {player.tier}
-                            </Tag>
-                            <Tag 
-                              color={getRoleColor(player.role)} 
-                              style={{ 
-                                margin: 0,
-                                fontSize: '12px',
-                                fontWeight: '500'
-                              }}
-                            >
-                              {player.role}
-                            </Tag>
-                          </div>
-                        </div>
-                      </div>
-                      
-                      {isCaptain && (
-                        <div style={{
-                          position: 'absolute',
-                          top: '8px',
-                          right: '8px',
-                          width: '20px',
-                          height: '20px',
-                          backgroundColor: '#1890ff',
-                          borderRadius: '50%',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center'
-                        }}>
-                          <span style={{ color: '#fff', fontSize: '12px' }}>✓</span>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+             <></>
             )}
 
             {/* Start Draft Button */}
@@ -563,16 +563,9 @@ const CaptainDraft = () => {
 
       {/* Picking Phase */}
       {phase === 'picking' && (
-        <div className="draft-picking">
+          <div className="draft-picking draft-card highlight">
           {/* Current Turn Card */}
-          <div style={{
-            backgroundColor: '#1f1f1f',
-            border: '2px solid #1890ff',
-            borderRadius: '8px',
-            padding: '20px',
-            marginBottom: '25px',
-            textAlign: 'center'
-          }}>
+          <div className="draft-turn">
             <div style={{ 
               display: 'flex', 
               alignItems: 'center', 
@@ -603,13 +596,7 @@ const CaptainDraft = () => {
               </div>
             </div>
             
-            <div style={{ 
-              color: '#bfbfbf', 
-              fontSize: '13px',
-              marginBottom: '15px'
-            }}>
-              Còn lại {availablePlayers.length} cầu thủ • Lượt {currentTurn + 1}/{Math.min(pickOrder.length, attendedPlayers.length)}
-            </div>
+            <div className="meta">Còn lại {availablePlayers.length} cầu thủ • Lượt {currentTurn + 1}/{Math.min(pickOrder.length, attendedPlayers.length)}</div>
 
             <button
               className="add-player-btn"
@@ -628,91 +615,27 @@ const CaptainDraft = () => {
 
       {/* Teams Display */}
       {(phase === 'picking' || phase === 'completed') && (
-        <div className="teams-display">
-          <div style={{ 
-            display: 'grid', 
-            gridTemplateColumns: `repeat(auto-fit, minmax(280px, 1fr))`, 
-            gap: '20px',
-            marginBottom: '25px'
-          }}>
-            {teams.map((team, index) => {
-              const isCurrentTeam = currentTeam && currentTeam.id === team.id;
-              
-              return (
-                <div
-                  key={team.id}
-                  style={{
-                    backgroundColor: '#1f1f1f',
-                    border: isCurrentTeam ? '2px solid #1890ff' : '1px solid #434343',
-                    borderRadius: '8px',
-                    padding: '20px',
-                    position: 'relative',
-                    transition: 'all 0.3s ease'
-                  }}
-                >
-                  {/* Team Header */}
-                  <div style={{ 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    gap: '10px',
-                    marginBottom: '15px',
-                    paddingBottom: '12px',
-                    borderBottom: '1px solid #434343'
-                  }}>
-                    <span style={{ 
-                      color: '#fff', 
-                      fontSize: '16px', 
-                      fontWeight: 'bold' 
-                    }}>
-                      {team.name}
-                    </span>
-                    <span style={{ 
-                      color: '#8c8c8c', 
-                      fontSize: '13px',
-                      marginLeft: 'auto'
-                    }}>
-                      {team.players.length} người
-                    </span>
+        <div className="teams-display team-grid" style={{ 
+          display: 'grid', 
+          gridTemplateColumns: '1fr 1fr', 
+          gap: '20px', 
+          marginTop: '12px',
+          width: '100%'
+        }}>
+          {teams.map((team, index) => {
+            const isCurrentTeam = currentTeam && currentTeam.id === team.id;
+            
+            return (
+              <div key={team.id} className={`team-card ${isCurrentTeam ? 'active' : ''}`}>
+                  <div className="team-title">
+                    <span>{team.name}</span>
+                    <span style={{ color: '#8c8c8c', fontSize: '13px', marginLeft: 'auto' }}>{team.players.length} người</span>
                   </div>
-
-                  {/* Current Turn Indicator */}
-                  {isCurrentTeam && (
-                    <div style={{
-                      position: 'absolute',
-                      top: '12px',
-                      right: '12px',
-                      backgroundColor: '#1890ff',
-                      color: '#fff',
-                      fontSize: '11px',
-                      padding: '4px 8px',
-                      borderRadius: '12px',
-                      fontWeight: '600'
-                    }}>
-                      ĐANG CHỌN
-                    </div>
-                  )}
-
-                  {/* Players List */}
-                  <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
+                  {isCurrentTeam && (<div className="badge">ĐANG CHỌN</div>)}
+                  <div className="team-player-list">
                     {team.players.map((player, playerIndex) => (
-                      <div 
-                        key={player.id || player.firebaseKey}
-                        style={{ 
-                          display: 'flex', 
-                          alignItems: 'center', 
-                          gap: '12px',
-                          padding: '10px 0',
-                          borderBottom: playerIndex < team.players.length - 1 ? '1px solid #333' : 'none'
-                        }}
-                      >
-                        <Avatar 
-                          size={36}
-                          src={player.avatarUrl} 
-                          icon={<UserOutlined />}
-                          style={{ 
-                            border: playerIndex === 0 ? '2px solid #1890ff' : '1px solid #434343'
-                          }}
-                        />
+                      <div key={player.id || player.firebaseKey} className="team-player-row">
+                        <Avatar size={36} src={player.avatarUrl} icon={<UserOutlined />} />
                         <div style={{ flex: 1 }}>
                           <div style={{ 
                             color: '#fff',
@@ -746,7 +669,6 @@ const CaptainDraft = () => {
                 </div>
               );
             })}
-          </div>
         </div>
       )}
 
@@ -793,14 +715,14 @@ const CaptainDraft = () => {
 
       {/* Pick Modal */}
       <Modal
-        title={`Chọn cầu thủ cho ${currentTeam?.name}`}
+        title={<div style={{ textAlign: 'center', fontWeight: 800 }}>Chọn cầu thủ cho {currentTeam?.name}</div>}
         open={pickModalVisible}
         onCancel={() => setPickModalVisible(false)}
         footer={null}
-        width={600}
+        width={700}
         centered
       >
-        <div style={{ maxHeight: '500px', overflowY: 'auto', marginTop: '20px' }}>
+        <div style={{ maxHeight: '540px', overflowY: 'auto', marginTop: '6px', paddingRight: '4px' }}>
           {availablePlayers.length === 0 ? (
             <div style={{ 
               textAlign: 'center', 
@@ -810,36 +732,15 @@ const CaptainDraft = () => {
               Không còn cầu thủ nào để chọn
             </div>
           ) : (
-            <div style={{ display: 'grid', gap: '12px' }}>
+            <div style={{ display: 'grid', gap: '10px' }}>
               {availablePlayers.map(player => (
                 <div
                   key={player.id || player.firebaseKey}
-                  style={{
-                    padding: '15px',
-                    backgroundColor: '#f5f5f5',
-                    borderRadius: '12px',
-                    cursor: canPickNow ? 'pointer' : 'not-allowed',
-                    transition: 'all 0.2s ease',
-                    border: '2px solid transparent'
-                  }}
+                  className="picker-item-modern"
                   onClick={() => { if (canPickNow) pickPlayer(player); }}
-                  onMouseEnter={(e) => {
-                    if (!canPickNow) return;
-                    e.target.style.backgroundColor = '#e6f7ff';
-                    e.target.style.borderColor = '#1890ff';
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!canPickNow) return;
-                    e.target.style.backgroundColor = '#f5f5f5';
-                    e.target.style.borderColor = 'transparent';
-                  }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <Avatar 
-                      size={44}
-                      src={player.avatarUrl} 
-                      icon={<UserOutlined />} 
-                    />
+                    <Avatar size={44} src={player.avatarUrl} icon={<UserOutlined />} />
                     <div style={{ flex: 1 }}>
                       <div style={{ 
                         fontWeight: '600',
@@ -878,6 +779,7 @@ const CaptainDraft = () => {
           )}
         </div>
       </Modal>
+
     </div>
   );
 };
