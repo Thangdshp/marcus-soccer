@@ -156,15 +156,16 @@ export default function FormationBuilder() {
 
   const syncFromTeams = () => {
     try {
-      // Force refresh localStorage data
-      setTimeout(() => {
-        const teamsData = localStorage.getItem('splitTeams');
-        if (!teamsData) {
-          alert('Chưa có dữ liệu chia đội. Vui lòng vào trang "Chia đội tự động" trước!');
+      // Read directly from Firebase instead of localStorage
+      const teamsRef = ref(db, 'teams');
+      onValue(teamsRef, (snapshot) => {
+        const data = snapshot.val();
+        if (!data || !data.teams) {
+          alert('Chưa có dữ liệu chia đội. Vui lòng vào trang "Chia đội" trước!');
           return;
         }
 
-        const teams = JSON.parse(teamsData);
+        const teams = data.teams;
         
         if (!teams || teams.length < 2) {
           alert('Cần ít nhất 2 đội để đồng bộ!');
@@ -382,7 +383,7 @@ export default function FormationBuilder() {
 
         setBoards(newBoards);
         alert(`Đã đồng bộ ${teams.length} đội vào ${requiredBoards} sân!`);
-      }, 100); // Small delay to ensure localStorage is updated
+      }, { onlyOnce: true }); // Only listen once to avoid multiple calls
     } catch (error) {
       console.error('Lỗi đồng bộ:', error);
       alert('Có lỗi xảy ra khi đồng bộ dữ liệu!');
