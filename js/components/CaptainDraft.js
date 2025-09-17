@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, Button, Select, Avatar, Tag, Modal, List, Divider, message } from 'antd';
 import { UserOutlined, TrophyOutlined, CrownOutlined, ReloadOutlined } from '@ant-design/icons';
-import { ref, onValue, set } from 'firebase/database';
+import { ref, onValue, set, remove } from 'firebase/database';
 import { db } from '../firebase';
 import { getTierImage } from '../data/players';
 
@@ -40,6 +40,37 @@ const CaptainDraft = () => {
     });
 
     return () => unsubscribe();
+  }, []);
+
+  // Realtime subscribe to draft session
+  useEffect(() => {
+    const draftRef = ref(db, 'draft/current');
+    const unsub = onValue(draftRef, (snapshot) => {
+      const d = snapshot.val();
+      if (!d) {
+        // No active draft session
+        setPhase('setup');
+        setTeams([]);
+        setPickOrder([]);
+        setCurrentTurn(0);
+        setAvailablePlayers(attendedPlayers);
+        return;
+      }
+
+      if (typeof d.numberOfTeams === 'number') setNumberOfTeams(d.numberOfTeams);
+      setCaptains(Array.isArray(d.captains) ? d.captains : []);
+      setTeams(Array.isArray(d.teams) ? d.teams : []);
+      setPhase(d.phase || 'setup');
+      setPickOrder(Array.isArray(d.pickOrder) ? d.pickOrder : []);
+      setCurrentTurn(typeof d.currentTurn === 'number' ? d.currentTurn : 0);
+      setAvailablePlayers(Array.isArray(d.availablePlayers) ? d.availablePlayers : []);
+    });
+    return () => unsub();
+  }, [attendedPlayers]);
+
+  const writeDraft = useCallback((draftData) => {
+    const draftRef = ref(db, 'draft/current');
+    return set(draftRef, { ...draftData, updatedAt: Date.now() });
   }, []);
 
   // Load current user
@@ -111,11 +142,26 @@ const CaptainDraft = () => {
       !captains.some(c => c.id === p.id || c.firebaseKey === p.firebaseKey)
     );
 
+    const order = generatePickOrder(numberOfTeams);
+    const draftData = {
+      numberOfTeams,
+      captains,
+      teams: initialTeams,
+      availablePlayers: remaining,
+      pickOrder: order,
+      currentTurn: 0,
+      phase: 'picking'
+    };
+
+    // Update local state immediately
     setTeams(initialTeams);
     setAvailablePlayers(remaining);
-    setPickOrder(generatePickOrder(numberOfTeams));
+    setPickOrder(order);
     setCurrentTurn(0);
     setPhase('picking');
+
+    // Broadcast to everyone
+    writeDraft(draftData);
   };
 
   // Pick a player
@@ -138,15 +184,30 @@ const CaptainDraft = () => {
       p.id !== player.id && p.firebaseKey !== player.firebaseKey
     );
 
+    const isContinue = currentTurn < pickOrder.length - 1 && newAvailable.length > 0;
+
+    // Local state updates
     setTeams(newTeams);
     setAvailablePlayers(newAvailable);
     setPickModalVisible(false);
-
-    // Move to next turn
-    if (currentTurn < pickOrder.length - 1 && newAvailable.length > 0) {
+    if (isContinue) {
       setCurrentTurn(currentTurn + 1);
     } else {
       setPhase('completed');
+    }
+
+    // Broadcast
+    writeDraft({
+      numberOfTeams,
+      captains,
+      teams: newTeams,
+      availablePlayers: newAvailable,
+      pickOrder,
+      currentTurn: isContinue ? currentTurn + 1 : currentTurn,
+      phase: isContinue ? 'picking' : 'completed'
+    });
+
+    if (!isContinue) {
       saveDraftResult(newTeams);
     }
   };
@@ -182,6 +243,7 @@ const CaptainDraft = () => {
     setPickOrder([]);
     setPhase('setup');
     setPickModalVisible(false);
+    remove(ref(db, 'draft/current'));
   };
 
   // Add captain
@@ -196,14 +258,38 @@ const CaptainDraft = () => {
       return;
     }
 
-    setCaptains([...captains, player]);
+    const newCaptains = [...captains, player];
+    setCaptains(newCaptains);
+    if (isAdmin) {
+      writeDraft({
+        numberOfTeams,
+        captains: newCaptains,
+        phase: 'setup',
+        teams: [],
+        availablePlayers: attendedPlayers,
+        pickOrder: [],
+        currentTurn: 0
+      });
+    }
   };
 
   // Remove captain
   const removeCaptain = (player) => {
-    setCaptains(captains.filter(c => 
+    const newCaptains = captains.filter(c => 
       c.id !== player.id && c.firebaseKey !== player.firebaseKey
-    ));
+    );
+    setCaptains(newCaptains);
+    if (isAdmin) {
+      writeDraft({
+        numberOfTeams,
+        captains: newCaptains,
+        phase: 'setup',
+        teams: [],
+        availablePlayers: attendedPlayers,
+        pickOrder: [],
+        currentTurn: 0
+      });
+    }
   };
 
   // Get tier color
@@ -235,6 +321,18 @@ const CaptainDraft = () => {
   // Debug log
   console.log('Current user:', currentUser);
   console.log('Is admin:', isAdmin);
+
+  const isSameUser = (player, user) => {
+    if (!player || !user) return false;
+    if (player.id && user.id && player.id === user.id) return true;
+    if (player.firebaseKey && user.firebaseKey && player.firebaseKey === user.firebaseKey) return true;
+    const a = (player.username || player.name || '').toLowerCase();
+    const b = (user.username || user.name || '').toLowerCase();
+    return a && b && a === b;
+  };
+
+  const isCurrentCaptain = phase === 'picking' && currentTeam && isSameUser(currentTeam.captain, currentUser);
+  const canPickNow = !!(isAdmin || isCurrentCaptain);
 
   return (
     <div className="container">
@@ -516,10 +614,10 @@ const CaptainDraft = () => {
             <button
               className="add-player-btn"
               onClick={() => setPickModalVisible(true)}
-              disabled={!isAdmin || availablePlayers.length === 0}
+              disabled={!canPickNow || availablePlayers.length === 0}
               style={{
-                opacity: (!isAdmin || availablePlayers.length === 0) ? 0.5 : 1,
-                cursor: (!isAdmin || availablePlayers.length === 0) ? 'not-allowed' : 'pointer'
+                opacity: (!canPickNow || availablePlayers.length === 0) ? 0.5 : 1,
+                cursor: (!canPickNow || availablePlayers.length === 0) ? 'not-allowed' : 'pointer'
               }}
             >
               Pick cầu thủ
@@ -720,16 +818,18 @@ const CaptainDraft = () => {
                     padding: '15px',
                     backgroundColor: '#f5f5f5',
                     borderRadius: '12px',
-                    cursor: 'pointer',
+                    cursor: canPickNow ? 'pointer' : 'not-allowed',
                     transition: 'all 0.2s ease',
                     border: '2px solid transparent'
                   }}
-                  onClick={() => pickPlayer(player)}
+                  onClick={() => { if (canPickNow) pickPlayer(player); }}
                   onMouseEnter={(e) => {
+                    if (!canPickNow) return;
                     e.target.style.backgroundColor = '#e6f7ff';
                     e.target.style.borderColor = '#1890ff';
                   }}
                   onMouseLeave={(e) => {
+                    if (!canPickNow) return;
                     e.target.style.backgroundColor = '#f5f5f5';
                     e.target.style.borderColor = 'transparent';
                   }}
