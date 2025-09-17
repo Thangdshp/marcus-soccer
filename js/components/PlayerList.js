@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { db, ref, set, onValue, remove, get, initializeDatabase, push, storage, storageRef, uploadBytes, getDownloadURL } from "../firebase";
 import "../styles.css"; 
 import { samplePlayers, getTierGradient, getTierImage } from '../data/players';
+import PlayerStats from './PlayerStats';
 
 export default function PlayerList() {
   const [players, setPlayers] = useState([]);
@@ -17,6 +18,7 @@ export default function PlayerList() {
   const [isAdminFlag, setIsAdminFlag] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [touchedCard, setTouchedCard] = useState(null);
+  const [activeTab, setActiveTab] = useState("list"); // "list" or "stats"
   const currentUser = React.useMemo(() => {
     try { return JSON.parse(localStorage.getItem('currentUser') || 'null'); } catch { return null; }
   }, []);
@@ -268,15 +270,61 @@ export default function PlayerList() {
     <div className="container">
       <h1>Danh sách cầu thủ</h1>
 
-      <div className="search-section">
-        <input 
-          type="text" 
-          className="search-input"
-            placeholder="Tìm kiếm cầu thủ..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-        />
+      {/* Tab Navigation */}
+      <div className="tab-navigation" style={{ 
+        display: 'flex', 
+        gap: '10px', 
+        marginBottom: '20px',
+        borderBottom: '1px solid #434343'
+      }}>
+        <button 
+          className={`tab-btn ${activeTab === 'list' ? 'active' : ''}`}
+          onClick={() => setActiveTab('list')}
+          style={{
+            padding: '10px 20px',
+            border: 'none',
+            backgroundColor: activeTab === 'list' ? '#1890ff' : 'transparent',
+            color: '#fff',
+            borderRadius: '8px 8px 0 0',
+            cursor: 'pointer',
+            fontSize: '14px',
+            fontWeight: activeTab === 'list' ? 'bold' : 'normal'
+          }}
+        >
+          👥 Danh sách
+        </button>
+        <button 
+          className={`tab-btn ${activeTab === 'stats' ? 'active' : ''}`}
+          onClick={() => setActiveTab('stats')}
+          style={{
+            padding: '10px 20px',
+            border: 'none',
+            backgroundColor: activeTab === 'stats' ? '#1890ff' : 'transparent',
+            color: '#fff',
+            borderRadius: '8px 8px 0 0',
+            cursor: 'pointer',
+            fontSize: '14px',
+            fontWeight: activeTab === 'stats' ? 'bold' : 'normal'
+          }}
+        >
+          📊 Chỉ số cầu thủ
+        </button>
       </div>
+
+      {/* Tab Content */}
+      {activeTab === 'stats' ? (
+        <PlayerStats />
+      ) : (
+        <>
+          <div className="search-section">
+            <input 
+              type="text" 
+              className="search-input"
+                placeholder="Tìm kiếm cầu thủ..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
 
       <div className="top-actions">
         <button className="sort-btn" onClick={toggleSortOrder}>
@@ -403,6 +451,8 @@ export default function PlayerList() {
           </section>
         );
       })}
+        </>
+      )}
     </div>
   );
 }

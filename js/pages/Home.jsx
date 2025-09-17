@@ -5,6 +5,7 @@ import PlayerList from "../components/PlayerList";
 import PlayerStats from "../components/PlayerStats";
 import PlayerRanking from "../components/PlayerRanking";
 import FormationBuilder from "./FormationBuilder";
+import CaptainDraft from "../components/CaptainDraft";
 import styled from 'styled-components';
 
 const Home = () => {
@@ -33,11 +34,11 @@ const Home = () => {
         <nav className="nav-items desktop-nav">
           <button onClick={() => handlePageChange("attendance")}>Điểm danh</button>
           <button onClick={() => handlePageChange("teams")}>Chia đội</button>
+          <button onClick={() => handlePageChange("captain-draft")}>Pick tướng</button>
           <button onClick={() => handlePageChange("players")}>Danh sách cầu thủ</button>
           <button onClick={() => handlePageChange("formation")}>
             Sơ đồ chiến thuật
           </button>
-          <button onClick={() => handlePageChange("player-stats")}>Chỉ số cầu thủ</button>
           <button onClick={() => handlePageChange("ranking")}>Bảng xếp hạng</button>
           <button className="logout-btn" onClick={() => { localStorage.removeItem('currentUser'); window.location.href='/login'; }}>Đăng xuất</button>
         </nav>
@@ -63,6 +64,10 @@ const Home = () => {
               <span className="nav-icon">⚽</span>
               Chia đội
             </button>
+            <button onClick={() => handlePageChange("captain-draft")}>
+              <span className="nav-icon">🏆</span>
+              Pick tướng
+            </button>
             <button onClick={() => handlePageChange("players")}>
               <span className="nav-icon">👥</span>
               Danh sách cầu thủ
@@ -71,12 +76,8 @@ const Home = () => {
               <span className="nav-icon">🏟️</span>
               Sơ đồ chiến thuật
             </button>
-            <button onClick={() => handlePageChange("player-stats")}>
-              <span className="nav-icon">📊</span>
-              Chỉ số cầu thủ
-            </button>
             <button onClick={() => handlePageChange("ranking")}>
-              <span className="nav-icon">🏆</span>
+              <span className="nav-icon">🥇</span>
               Bảng xếp hạng
             </button>
             <button className="mobile-logout-btn" onClick={() => { localStorage.removeItem('currentUser'); window.location.href='/login'; }}>
@@ -89,9 +90,9 @@ const Home = () => {
 
       {page === "attendance" && <Attendance />}
       {page === "teams" && <Teams />}
+      {page === "captain-draft" && <CaptainDraft />}
       {page === "players" && <PlayerList />}
       {page === "formation" && <FormationBuilder />}
-      {page === "player-stats" && <PlayerStats />}
       {page === "ranking" && <PlayerRanking />}
     </div>
   );

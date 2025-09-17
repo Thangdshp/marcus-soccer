@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router-dom';
 import Home from '../pages/Home';
 import LoginPage from '../pages/Login';
 import FormationBuilder from '../pages/FormationBuilder';
+import CaptainDraft from '../components/CaptainDraft';
 
 const router = createBrowserRouter([
   {
@@ -15,6 +16,10 @@ const router = createBrowserRouter([
   {
     path: '/formation',
     element: <FormationBuilder />,
+  },
+  {
+    path: '/captain-draft',
+    element: <CaptainDraft />,
   }
 ], {
   future: {
