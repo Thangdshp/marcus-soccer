@@ -623,7 +623,434 @@ const CaptainDraft = () => {
           </div>
         </div>
       )}
+  {phase === 'completed' && (
+        <>
+          {/* Formation Preview Display - Moved to top */}
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: '20px',
+            marginBottom: '20px',
+            minHeight: '300px'
+          }}>
+            {teams.map((team, index) => {
+              // Calculate team score
+              const teamScore = team.players.reduce((total, player) => {
+                const tierValue = player.tier === 'S' ? 5 : player.tier === 'A' ? 4 : parseInt(player.tier) || 0;
+                return total + tierValue;
+              }, 0);
 
+              // Group players by role
+              const playersByRole = {
+                GK: team.players.filter(p => p.role === 'GK'),
+                DEF: team.players.filter(p => p.role === 'DEF'),
+                MID: team.players.filter(p => p.role === 'MID'),
+                ATT: team.players.filter(p => p.role === 'ATT')
+              };
+
+              return (
+                <div key={team.id} className="pitch" style={{
+                  background: 'radial-gradient(120% 120% at 50% 0%, rgba(16,185,129,.12), rgba(16,185,129,.02))',
+                  border: '1px solid rgba(255,255,255,.08)',
+                  borderRadius: '16px',
+                  padding: '10px'
+                }}>
+                  {/* Team Header */}
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: '8px'
+                  }}>
+                    <h3 style={{ 
+                      color: '#fff', 
+                      margin: 0, 
+                      fontSize: '16px',
+                      fontWeight: 'bold'
+                    }}>
+                      {team.name}
+                    </h3>
+                    <span style={{
+                      color: '#8c8c8c',
+                      fontSize: '12px',
+                      backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                      padding: '4px 8px',
+                      borderRadius: '12px'
+                    }}>
+                      {teamScore} điểm
+                    </span>
+                  </div>
+
+                  {/* Formation Field */}
+                  <div className="pitch-canvas" style={{
+                    position: 'relative',
+                    width: '100%',
+                    minHeight: '300px',
+                    height: '300px',
+                    borderRadius: '18px',
+                    overflow: 'hidden',
+                    background: '#0b1523',
+                    boxShadow: 'inset 0 0 0 2px rgba(0,0,0,.4), 0 18px 36px rgba(0,0,0,.35)',
+                    backgroundImage: 'url("../images/pitch-dark.jpg"), radial-gradient(120% 120% at 50% 0%, rgba(16,185,129,.12), rgba(16,185,129,.02))',
+                    backgroundSize: 'cover, auto',
+                    backgroundRepeat: 'no-repeat',
+                    backgroundPosition: 'center'
+                  }}>
+                    {/* Field Markings */}
+                    <div className="pitch-markings" style={{
+                      position: 'absolute',
+                      inset: '12px',
+                      borderRadius: '12px',
+                      pointerEvents: 'none'
+                    }}>
+                      <div style={{
+                        position: 'absolute',
+                        inset: '0',
+                        border: '2px solid rgba(255,255,255,.8)',
+                        borderRadius: '12px'
+                      }} />
+                      <div style={{
+                        position: 'absolute',
+                        left: '50%',
+                        top: '0',
+                        bottom: '0',
+                        width: '2px',
+                        backgroundColor: 'rgba(255,255,255,.8)',
+                        transform: 'translateX(-50%)'
+                      }} />
+                      <div style={{
+                        position: 'absolute',
+                        top: '50%',
+                        left: '50%',
+                        width: '60px',
+                        height: '60px',
+                        border: '2px solid rgba(255,255,255,.8)',
+                        borderRadius: '50%',
+                        transform: 'translate(-50%, -50%)'
+                      }} />
+                      
+                      {/* Goal areas */}
+                      <div style={{
+                        position: 'absolute',
+                        left: '0',
+                        top: '20%',
+                        bottom: '20%',
+                        width: '80px',
+                        border: '2px solid rgba(255,255,255,.8)',
+                        borderRight: 'none',
+                        borderTopLeftRadius: '12px',
+                        borderBottomLeftRadius: '12px'
+                      }} />
+                      <div style={{
+                        position: 'absolute',
+                        right: '0',
+                        top: '20%',
+                        bottom: '20%',
+                        width: '80px',
+                        border: '2px solid rgba(255,255,255,.8)',
+                        borderLeft: 'none',
+                        borderTopRightRadius: '12px',
+                        borderBottomRightRadius: '12px'
+                      }} />
+                    </div>
+
+                    {/* Players */}
+                    <div className="pitch-players" style={{
+                      position: 'absolute',
+                      inset: '0',
+                      pointerEvents: 'none',
+                      background: 'transparent',
+                      border: 'none',
+                      boxShadow: 'none'
+                    }}>
+                      {/* GK */}
+                      {playersByRole.GK.map((player, idx) => {
+                        // Sắp xếp để không đè lên nhau khi có nhiều người cùng role
+                        const totalInRole = playersByRole.GK.length;
+                        const availableHeight = 80; // Từ 10% đến 90%
+                        const spacing = totalInRole > 1 ? availableHeight / (totalInRole - 1) : 0;
+                        const y = totalInRole > 1 ? 10 + spacing * idx : 50; // Phân bố đều từ trên xuống dưới
+                        
+                        // Nếu có 5+ GK, chia thành 2 cột
+                        let x = 15;
+                        if (totalInRole >= 5) {
+                          const column = idx % 2; // 0 hoặc 1
+                          x = 12 + column * 8; // 2 cột: 12% và 20%
+                        }
+                        
+                        return (
+                          <div key={player.id || player.firebaseKey} className="player-chip with-avatar positioned" style={{
+                            position: 'absolute',
+                            left: `${x}%`,
+                            top: `${y}%`,
+                            transform: 'translate(-50%, -50%)',
+                            pointerEvents: 'none',
+                            background: 'transparent',
+                            border: 'none',
+                            boxShadow: 'none',
+                            padding: '0',
+                            margin: '0'
+                          }}>
+                          <div className="player-chip-avatar" style={{
+                            width: '40px',
+                            height: '40px',
+                            borderRadius: '50%',
+                            background: 'linear-gradient(135deg, #ffd700, #ffed4e)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '12px',
+                            fontWeight: 'bold',
+                            color: '#000',
+                            boxShadow: '0 2px 8px rgba(0,0,0,0.3)'
+                          }}>
+                            GK
+                          </div>
+                          <div className="player-chip-name" style={{
+                            color: '#fff',
+                            fontSize: '10px',
+                            fontWeight: 'bold',
+                            textAlign: 'center',
+                            marginTop: '2px',
+                            textShadow: '1px 1px 2px rgba(0,0,0,0.8)',
+                            minWidth: '60px',
+                            maxWidth: '80px',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis'
+                          }}>
+                            {player.name}
+                          </div>
+                        </div>
+                        );
+                      })}
+
+                      {/* DEF */}
+                      {playersByRole.DEF.map((player, idx) => {
+                        // Sắp xếp để không đè lên nhau khi có nhiều người cùng role
+                        const totalInRole = playersByRole.DEF.length;
+                        const availableHeight = 80; // Từ 10% đến 90%
+                        const spacing = totalInRole > 1 ? availableHeight / (totalInRole - 1) : 0;
+                        const y = totalInRole > 1 ? 10 + spacing * idx : 50; // Phân bố đều từ trên xuống dưới
+                        
+                        // Nếu có 5+ DEF, chia thành 2 cột
+                        let x = 35;
+                        if (totalInRole >= 5) {
+                          const column = idx % 2; // 0 hoặc 1
+                          x = 30 + column * 10; // 2 cột: 30% và 40%
+                        }
+                        
+                        return (
+                          <div key={player.id || player.firebaseKey} className="player-chip with-avatar positioned" style={{
+                            position: 'absolute',
+                            left: `${x}%`,
+                            top: `${y}%`,
+                            transform: 'translate(-50%, -50%)',
+                            pointerEvents: 'none',
+                            background: 'transparent',
+                            border: 'none',
+                            boxShadow: 'none',
+                            padding: '0',
+                            margin: '0'
+                          }}>
+                            <div className="player-chip-avatar" style={{
+                              width: '40px',
+                              height: '40px',
+                              borderRadius: '50%',
+                              background: 'linear-gradient(135deg, #ef4444, #dc2626)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: '12px',
+                              fontWeight: 'bold',
+                              color: '#fff',
+                              boxShadow: '0 2px 8px rgba(0,0,0,0.3)'
+                            }}>
+                              DEF
+                            </div>
+                            <div className="player-chip-name" style={{
+                              color: '#fff',
+                              fontSize: '10px',
+                              fontWeight: 'bold',
+                              textAlign: 'center',
+                              marginTop: '2px',
+                              textShadow: '1px 1px 2px rgba(0,0,0,0.8)',
+                              minWidth: '60px',
+                              maxWidth: '80px',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis'
+                            }}>
+                              {player.name}
+                            </div>
+                          </div>
+                        );
+                      })}
+
+                      {/* MID */}
+                      {playersByRole.MID.map((player, idx) => {
+                        // Sắp xếp để không đè lên nhau khi có nhiều người cùng role
+                        const totalInRole = playersByRole.MID.length;
+                        const availableHeight = 80; // Từ 10% đến 90%
+                        const spacing = totalInRole > 1 ? availableHeight / (totalInRole - 1) : 0;
+                        const y = totalInRole > 1 ? 10 + spacing * idx : 50; // Phân bố đều từ trên xuống dưới
+                        
+                        // Nếu có 5+ MID, chia thành 2 cột
+                        let x = 55;
+                        if (totalInRole >= 5) {
+                          const column = idx % 2; // 0 hoặc 1
+                          x = 50 + column * 10; // 2 cột: 50% và 60%
+                        }
+                        
+                        return (
+                          <div key={player.id || player.firebaseKey} className="player-chip with-avatar positioned" style={{
+                            position: 'absolute',
+                            left: `${x}%`,
+                            top: `${y}%`,
+                            transform: 'translate(-50%, -50%)',
+                            pointerEvents: 'none',
+                            background: 'transparent',
+                            border: 'none',
+                            boxShadow: 'none',
+                            padding: '0',
+                            margin: '0'
+                          }}>
+                            <div className="player-chip-avatar" style={{
+                              width: '40px',
+                              height: '40px',
+                              borderRadius: '50%',
+                              background: 'linear-gradient(135deg, #3b82f6, #2563eb)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: '12px',
+                              fontWeight: 'bold',
+                              color: '#fff',
+                              boxShadow: '0 2px 8px rgba(0,0,0,0.3)'
+                            }}>
+                              MID
+                            </div>
+                            <div className="player-chip-name" style={{
+                              color: '#fff',
+                              fontSize: '10px',
+                              fontWeight: 'bold',
+                              textAlign: 'center',
+                              marginTop: '2px',
+                              textShadow: '1px 1px 2px rgba(0,0,0,0.8)',
+                              minWidth: '60px',
+                              maxWidth: '80px',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis'
+                            }}>
+                              {player.name}
+                            </div>
+                          </div>
+                        );
+                      })}
+
+                      {/* ATT */}
+                      {playersByRole.ATT.map((player, idx) => {
+                        // Sắp xếp để không đè lên nhau khi có nhiều người cùng role
+                        const totalInRole = playersByRole.ATT.length;
+                        const availableHeight = 80; // Từ 10% đến 90%
+                        const spacing = totalInRole > 1 ? availableHeight / (totalInRole - 1) : 0;
+                        const y = totalInRole > 1 ? 10 + spacing * idx : 50; // Phân bố đều từ trên xuống dưới
+                        
+                        // Nếu có 5+ ATT, chia thành 2 cột
+                        let x = 75;
+                        if (totalInRole >= 5) {
+                          const column = idx % 2; // 0 hoặc 1
+                          x = 70 + column * 10; // 2 cột: 70% và 80%
+                        }
+                        
+                        return (
+                          <div key={player.id || player.firebaseKey} className="player-chip with-avatar positioned" style={{
+                            position: 'absolute',
+                            left: `${x}%`,
+                            top: `${y}%`,
+                            transform: 'translate(-50%, -50%)',
+                            pointerEvents: 'none',
+                            background: 'transparent',
+                            border: 'none',
+                            boxShadow: 'none',
+                            padding: '0',
+                            margin: '0'
+                          }}>
+                            <div className="player-chip-avatar" style={{
+                              width: '40px',
+                              height: '40px',
+                              borderRadius: '50%',
+                              background: 'linear-gradient(135deg, #f97316, #ea580c)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: '12px',
+                              fontWeight: 'bold',
+                              color: '#fff',
+                              boxShadow: '0 2px 8px rgba(0,0,0,0.3)'
+                            }}>
+                              ATT
+                            </div>
+                            <div className="player-chip-name" style={{
+                              color: '#fff',
+                              fontSize: '10px',
+                              fontWeight: 'bold',
+                              textAlign: 'center',
+                              marginTop: '2px',
+                              textShadow: '1px 1px 2px rgba(0,0,0,0.8)',
+                              minWidth: '60px',
+                              maxWidth: '80px',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis'
+                            }}>
+                              {player.name}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Formation Summary */}
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontSize: '11px',
+                    color: '#8c8c8c',
+                    marginTop: '8px'
+                  }}>
+                    <span>GK: {playersByRole.GK.length}</span>
+                    <span>DEF: {playersByRole.DEF.length}</span>
+                    <span>MID: {playersByRole.MID.length}</span>
+                    <span>ATT: {playersByRole.ATT.length}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Completion Message */}
+          {/* <div style={{
+            backgroundColor: '#1f1f1f',
+            border: '1px solid #52c41a',
+            borderRadius: '6px',
+            padding: '12px 16px',
+            textAlign: 'center',
+            marginBottom: '16px'
+          }}>
+            <div style={{ 
+              color: '#52c41a', 
+              margin: 0,
+              fontSize: '14px',
+              fontWeight: '600'
+            }}>
+              Draft hoàn thành! Đã chia thành {numberOfTeams} đội.
+            </div>
+          </div> */}
+        </>
+      )}
       {/* Teams Display */}
       {(phase === 'picking' || phase === 'completed') && (
         <div className="teams-display team-grid" style={{ 
@@ -733,361 +1160,7 @@ const CaptainDraft = () => {
       )}
 
       {/* Completed Phase */}
-      {phase === 'completed' && (
-        <>
-          <div style={{
-            backgroundColor: '#1f1f1f',
-            border: '1px solid #52c41a',
-            borderRadius: '6px',
-            padding: '12px 16px',
-            textAlign: 'center',
-            marginBottom: '16px'
-          }}>
-            <div style={{ 
-              color: '#52c41a', 
-              margin: 0,
-              fontSize: '14px',
-              fontWeight: '600'
-            }}>
-              Draft hoàn thành! Đã chia thành {numberOfTeams} đội.
-            </div>
-          </div>
-
-          {/* Formation Preview Display */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: '20px',
-            marginBottom: '20px',
-            minHeight: '300px'
-          }}>
-            {teams.map((team, index) => {
-              // Calculate team score
-              const teamScore = team.players.reduce((total, player) => {
-                const tierValue = player.tier === 'S' ? 5 : player.tier === 'A' ? 4 : parseInt(player.tier) || 0;
-                return total + tierValue;
-              }, 0);
-
-              // Group players by role
-              const playersByRole = {
-                GK: team.players.filter(p => p.role === 'GK'),
-                DEF: team.players.filter(p => p.role === 'DEF'),
-                MID: team.players.filter(p => p.role === 'MID'),
-                ATT: team.players.filter(p => p.role === 'ATT')
-              };
-
-              return (
-                <div key={team.id} className="pitch" style={{
-                  background: 'radial-gradient(120% 120% at 50% 0%, rgba(16,185,129,.12), rgba(16,185,129,.02))',
-                  border: '1px solid rgba(255,255,255,.08)',
-                  borderRadius: '16px',
-                  padding: '10px'
-                }}>
-                  {/* Team Header */}
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: '8px'
-                  }}>
-                    <h3 style={{ 
-                      color: '#fff', 
-                      margin: 0, 
-                      fontSize: '16px',
-                      fontWeight: 'bold'
-                    }}>
-                      {team.name}
-                    </h3>
-                    <span style={{
-                      color: '#8c8c8c',
-                      fontSize: '12px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                      padding: '4px 8px',
-                      borderRadius: '12px'
-                    }}>
-                      {teamScore} điểm
-                    </span>
-                  </div>
-
-                  {/* Formation Field */}
-                  <div className="pitch-canvas" style={{
-                    position: 'relative',
-                    width: '100%',
-                    minHeight: '250px',
-                    height: '250px',
-                    borderRadius: '18px',
-                    overflow: 'hidden',
-                    background: '#0b1523',
-                    boxShadow: 'inset 0 0 0 2px rgba(0,0,0,.4), 0 18px 36px rgba(0,0,0,.35)',
-                    backgroundImage: 'url("../images/pitch-dark.jpg"), radial-gradient(120% 120% at 50% 0%, rgba(16,185,129,.12), rgba(16,185,129,.02))',
-                    backgroundSize: 'cover, auto',
-                    backgroundRepeat: 'no-repeat',
-                    backgroundPosition: 'center'
-                  }}>
-                    {/* Field Markings */}
-                    <div className="pitch-markings" style={{
-                      position: 'absolute',
-                      inset: '12px',
-                      borderRadius: '12px',
-                      pointerEvents: 'none'
-                    }}>
-                      <div style={{
-                        position: 'absolute',
-                        inset: '0',
-                        border: '2px solid rgba(255,255,255,.8)',
-                        borderRadius: '12px'
-                      }} />
-                      <div style={{
-                        position: 'absolute',
-                        left: '50%',
-                        top: '0',
-                        bottom: '0',
-                        width: '2px',
-                        backgroundColor: 'rgba(255,255,255,.8)',
-                        transform: 'translateX(-50%)'
-                      }} />
-                      <div style={{
-                        position: 'absolute',
-                        top: '50%',
-                        left: '50%',
-                        width: '60px',
-                        height: '60px',
-                        border: '2px solid rgba(255,255,255,.8)',
-                        borderRadius: '50%',
-                        transform: 'translate(-50%, -50%)'
-                      }} />
-                      
-                      {/* Goal areas */}
-                      <div style={{
-                        position: 'absolute',
-                        left: '0',
-                        top: '20%',
-                        bottom: '20%',
-                        width: '80px',
-                        border: '2px solid rgba(255,255,255,.8)',
-                        borderRight: 'none',
-                        borderTopLeftRadius: '12px',
-                        borderBottomLeftRadius: '12px'
-                      }} />
-                      <div style={{
-                        position: 'absolute',
-                        right: '0',
-                        top: '20%',
-                        bottom: '20%',
-                        width: '80px',
-                        border: '2px solid rgba(255,255,255,.8)',
-                        borderLeft: 'none',
-                        borderTopRightRadius: '12px',
-                        borderBottomRightRadius: '12px'
-                      }} />
-                    </div>
-
-                    {/* Players */}
-                    <div className="pitch-players" style={{
-                      position: 'absolute',
-                      inset: '0',
-                      pointerEvents: 'none'
-                    }}>
-                      {/* GK */}
-                      {playersByRole.GK.map((player, idx) => (
-                        <div key={player.id || player.firebaseKey} className="player-chip with-avatar positioned" style={{
-                          position: 'absolute',
-                          left: '10%',
-                          top: '50%',
-                          transform: 'translate(-50%, -50%)',
-                          pointerEvents: 'none'
-                        }}>
-                          <div className="player-chip-avatar" style={{
-                            width: '40px',
-                            height: '40px',
-                            borderRadius: '50%',
-                            background: 'linear-gradient(135deg, #ffd700, #ffed4e)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '12px',
-                            fontWeight: 'bold',
-                            color: '#000',
-                            boxShadow: '0 2px 8px rgba(0,0,0,0.3)'
-                          }}>
-                            GK
-                          </div>
-                          <div className="player-chip-name" style={{
-                            color: '#fff',
-                            fontSize: '10px',
-                            fontWeight: 'bold',
-                            textAlign: 'center',
-                            marginTop: '2px',
-                            textShadow: '1px 1px 2px rgba(0,0,0,0.8)'
-                          }}>
-                            {player.name}
-                          </div>
-                        </div>
-                      ))}
-
-                      {/* DEF */}
-                      {playersByRole.DEF.map((player, idx) => {
-                        const positions = [
-                          { left: '20%', top: '20%' },
-                          { left: '20%', top: '80%' },
-                          { left: '30%', top: '20%' },
-                          { left: '30%', top: '80%' },
-                          { left: '25%', top: '50%' }
-                        ];
-                        const pos = positions[idx] || positions[0];
-                        return (
-                          <div key={player.id || player.firebaseKey} className="player-chip with-avatar positioned" style={{
-                            position: 'absolute',
-                            left: pos.left,
-                            top: pos.top,
-                            transform: 'translate(-50%, -50%)',
-                            pointerEvents: 'none'
-                          }}>
-                            <div className="player-chip-avatar" style={{
-                              width: '40px',
-                              height: '40px',
-                              borderRadius: '50%',
-                              background: 'linear-gradient(135deg, #ef4444, #dc2626)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: '12px',
-                              fontWeight: 'bold',
-                              color: '#fff',
-                              boxShadow: '0 2px 8px rgba(0,0,0,0.3)'
-                            }}>
-                              DEF
-                            </div>
-                            <div className="player-chip-name" style={{
-                              color: '#fff',
-                              fontSize: '10px',
-                              fontWeight: 'bold',
-                              textAlign: 'center',
-                              marginTop: '2px',
-                              textShadow: '1px 1px 2px rgba(0,0,0,0.8)'
-                            }}>
-                              {player.name}
-                            </div>
-                          </div>
-                        );
-                      })}
-
-                      {/* MID */}
-                      {playersByRole.MID.map((player, idx) => {
-                        const positions = [
-                          { left: '45%', top: '20%' },
-                          { left: '45%', top: '80%' },
-                          { left: '55%', top: '20%' },
-                          { left: '55%', top: '80%' },
-                          { left: '50%', top: '50%' }
-                        ];
-                        const pos = positions[idx] || positions[0];
-                        return (
-                          <div key={player.id || player.firebaseKey} className="player-chip with-avatar positioned" style={{
-                            position: 'absolute',
-                            left: pos.left,
-                            top: pos.top,
-                            transform: 'translate(-50%, -50%)',
-                            pointerEvents: 'none'
-                          }}>
-                            <div className="player-chip-avatar" style={{
-                              width: '40px',
-                              height: '40px',
-                              borderRadius: '50%',
-                              background: 'linear-gradient(135deg, #3b82f6, #2563eb)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: '12px',
-                              fontWeight: 'bold',
-                              color: '#fff',
-                              boxShadow: '0 2px 8px rgba(0,0,0,0.3)'
-                            }}>
-                              MID
-                            </div>
-                            <div className="player-chip-name" style={{
-                              color: '#fff',
-                              fontSize: '10px',
-                              fontWeight: 'bold',
-                              textAlign: 'center',
-                              marginTop: '2px',
-                              textShadow: '1px 1px 2px rgba(0,0,0,0.8)'
-                            }}>
-                              {player.name}
-                            </div>
-                          </div>
-                        );
-                      })}
-
-                      {/* ATT */}
-                      {playersByRole.ATT.map((player, idx) => {
-                        const positions = [
-                          { left: '75%', top: '20%' },
-                          { left: '75%', top: '80%' },
-                          { left: '85%', top: '20%' },
-                          { left: '85%', top: '80%' },
-                          { left: '80%', top: '50%' },
-                          { left: '90%', top: '50%' }
-                        ];
-                        const pos = positions[idx] || positions[0];
-                        return (
-                          <div key={player.id || player.firebaseKey} className="player-chip with-avatar positioned" style={{
-                            position: 'absolute',
-                            left: pos.left,
-                            top: pos.top,
-                            transform: 'translate(-50%, -50%)',
-                            pointerEvents: 'none'
-                          }}>
-                            <div className="player-chip-avatar" style={{
-                              width: '40px',
-                              height: '40px',
-                              borderRadius: '50%',
-                              background: 'linear-gradient(135deg, #f97316, #ea580c)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: '12px',
-                              fontWeight: 'bold',
-                              color: '#fff',
-                              boxShadow: '0 2px 8px rgba(0,0,0,0.3)'
-                            }}>
-                              ATT
-                            </div>
-                            <div className="player-chip-name" style={{
-                              color: '#fff',
-                              fontSize: '10px',
-                              fontWeight: 'bold',
-                              textAlign: 'center',
-                              marginTop: '2px',
-                              textShadow: '1px 1px 2px rgba(0,0,0,0.8)'
-                            }}>
-                              {player.name}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Formation Summary */}
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    fontSize: '11px',
-                    color: '#8c8c8c',
-                    marginTop: '8px'
-                  }}>
-                    <span>GK: {playersByRole.GK.length}</span>
-                    <span>DEF: {playersByRole.DEF.length}</span>
-                    <span>MID: {playersByRole.MID.length}</span>
-                    <span>ATT: {playersByRole.ATT.length}</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </>
-      )}
+    
 
       {/* Reset Button */}
       {isAdmin && phase !== 'setup' && (
