@@ -15,13 +15,6 @@ import { samplePlayers } from './data/players';
 
 // Cấu hình Firebase
 const firebaseConfig = {
-    apiKey: "AIzaSyAY-38J-cRXfnViWRIUZd4ntkN136kCUmg",
-    authDomain: "avada-football.firebaseapp.com",
-    databaseURL: "https://avada-football-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: "avada-football",
-    storageBucket: "avada-football.appspot.com",
-    messagingSenderId: "786605141448",
-    appId: "1:786605141448:web:4d94d8decb747d6a44e4fd"
 };
 
 // Initialize Firebase
